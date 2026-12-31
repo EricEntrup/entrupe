@@ -298,7 +298,7 @@ def format_evidence(answer: str, bio: str) -> str:
         for number, source in enumerate(lines, 1):
             if excerpt in source:
                 escaped = re.sub(r"([^\w\s])", r"\\\1", excerpt)
-                output.extend(["", f"> {escaped}", ">", f"> — **Profile bio**, line {number}", ""])
+                output.extend(["", f"> {escaped}", ">", f"> — **Candidate profile**, line {number}", ""])
                 break
     return "\n".join(output).strip()
 
