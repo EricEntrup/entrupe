@@ -26,6 +26,31 @@ SKILL = (Path(__file__).with_name("SKILL.md")).read_text(encoding="utf-8")
 ROUTING, PROMPT = SKILL.split("## Writing")
 
 
+def accomplishments(body: str, posting: str) -> list[str]:
+    """Rank complete statements within a role, keeping ties in source order."""
+    terms = set(re.findall(r"\w{4,}", posting.lower()))
+    statements = []
+    for line in body.splitlines():
+        text = line.strip().removeprefix("- ").strip()
+        if text.startswith("#"):
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
+            if len(sentence) >= 20 and sentence not in statements:
+                statements.append(sentence)
+    return sorted(statements, key=lambda s: -len(terms.intersection(re.findall(r"\w+", s.lower()))))
+
+
+def supported_bullet(proposed: str, original: str) -> str:
+    """Allow concise edits but fall back to source wording for new claims or metrics."""
+    def facts(text):
+        tokens = re.findall(r"\d[\d,.]*%?|\w+", text.lower())
+        return {word.rstrip(".,") for word in tokens if len(word) > 3 or word[0].isdigit()}
+
+    if facts(proposed) <= facts(original) and len(proposed) >= 40:
+        return proposed
+    return original
+
+
 def tailor(posting: str, candidate: dict | None = None):
     from ...agent import openrouter_model
 
@@ -60,8 +85,9 @@ def tailor(posting: str, candidate: dict | None = None):
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     writer = model.with_structured_output(Draft, method="function_calling")
     history = dict(list(jobs.items())[:3])
-    lines = {number: [line.strip().removeprefix("- ") for line in body.splitlines()
-                      if len(line.strip()) >= 12] for number, (_, body) in history.items()}
+    lines = {number: accomplishments(body, posting) for number, (_, body) in history.items()}
+    prompt += (" Keep the source vocabulary and exact metrics. Shorten or reorder clauses only. "
+               "Do not combine unrelated projects or add outcomes. Prioritize the target role.")
     positions = {n: {"title": history[n][0], "lines": dict(enumerate(values, 1))}
                  for n, values in lines.items()}
     material = json.dumps({"positions": positions, "skills": sorted(skills)}, ensure_ascii=False)
@@ -83,19 +109,19 @@ def tailor(posting: str, candidate: dict | None = None):
                 continue
             source_line = lines[item.role][item.source_line - 1]
             if len(source_line) >= 12 and item.text not in verified[item.role]:
-                verified[item.role].append(item.text)
+                verified[item.role].append(supported_bullet(item.text, source_line))
                 used.add(key)
         missing = [number for number, bullets in verified.items() if not bullets]
-        if not missing and len(used) >= 8:
+        if not missing:
             break
         messages.append(("system", f"Include roles {missing}. Aim for 9 distinct source lines across all roles."))
 
     experience = []
     for number, (title, body) in history.items():
         bullets = verified[number]
-        if not bullets:
-            bullets = [line.strip()[2:] for line in body.splitlines()
-                       if line.strip().startswith("- ") and len(line) > 20][:1]
+        for i, statement in enumerate(lines[number], 1):
+            if (number, i) not in used and statement not in bullets:
+                bullets.append(statement)
         if bullets:
             experience.append({"title": title, "bullets": bullets[:10]})
     if not experience:
