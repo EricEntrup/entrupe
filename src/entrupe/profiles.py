@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import secrets
 import sqlite3
 from contextlib import contextmanager
@@ -8,7 +9,7 @@ from time import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from .agent import openrouter_model
 
@@ -33,6 +34,14 @@ def database():
                 handle TEXT PRIMARY KEY, digest BLOB NOT NULL)""")
             db.execute("""CREATE TABLE IF NOT EXISTS attempts (
                 bucket TEXT PRIMARY KEY, count INTEGER, expires INTEGER)""")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(portfolios)")}
+            if not {"github", "linkedin"} <= columns:
+                db.execute("BEGIN IMMEDIATE")
+                columns = {row["name"] for row in db.execute("PRAGMA table_info(portfolios)")}
+                for column in ("github", "linkedin"):
+                    if column not in columns:
+                        db.execute(f"ALTER TABLE portfolios ADD COLUMN {column} TEXT DEFAULT ''")
+                db.commit()
             yield db
     finally:
         db.close()
@@ -97,6 +106,26 @@ class Profile(BaseModel):
     headline: str = Field(max_length=120)
     bio: str = Field(max_length=8000)
     published: bool
+    github: str = ""
+    linkedin: str = ""
+
+    @field_validator("github", "linkedin")
+    @classmethod
+    def profile_link(cls, value: str, info: ValidationInfo) -> str:
+        value = value.strip().rstrip("/")
+        if not value:
+            return ""
+        if info.field_name == "github":
+            prefix = "https://github.com/"
+            pattern = r"[A-Za-z0-9][A-Za-z0-9-]{0,38}"
+        else:
+            prefix = "https://www.linkedin.com/in/"
+            pattern = r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}"
+            value = value.replace("https://linkedin.com/in/", prefix, 1)
+        slug = value.removeprefix(prefix)
+        if not re.fullmatch(pattern, slug):
+            raise ValueError("Enter a profile username or a matching HTTPS profile URL.")
+        return prefix + slug
 
 
 class Question(BaseModel):
@@ -118,9 +147,14 @@ def profile(row):
 
 
 @router.get("/studio")
-@router.get("/p/{handle}")
 def page():
     return FileResponse(STATIC_DIR / "studio.html")
+
+
+@router.get("/p/{handle}")
+def portfolio_page(handle: str):
+    published(handle)
+    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/accounts/status")
@@ -184,9 +218,10 @@ def save(body: Profile, request: Request):
         if body.published and not all(v.strip() for v in (body.name, body.headline, body.bio)):
             raise HTTPException(422, "Complete all fields before publishing.")
         db.execute(
-            """UPDATE portfolios SET name=?, headline=?, bio=?, published=?
+            """UPDATE portfolios SET name=?, headline=?, bio=?, published=?, github=?, linkedin=?
                       WHERE handle=? AND session=?""",
-            (body.name, body.headline, body.bio, body.published, handle, request.session["token"]),
+            (body.name, body.headline, body.bio, body.published, body.github, body.linkedin,
+             handle, request.session["token"]),
         )
         return profile(owner(request, db))
 

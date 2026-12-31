@@ -413,3 +413,42 @@ button:disabled {
     }
     #preview::backdrop { background: transparent; }
 }
+
+.experience {
+    max-width: 540px;
+    margin: 16px auto 24px;
+    color: #08786f;
+    font-size: 14px;
+}
+
+.experience summary { cursor: pointer; }
+.experience div {
+    margin-top: 12px;
+    padding: 16px;
+    background: #f5f7f7;
+    border-radius: 12px;
+    color: #333;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.brand, #welcome h1, #welcome .title { overflow-wrap: anywhere; }
+.brand { min-width: 0; }
+#reset { flex-shrink: 0; }
+
+.portfolio-actions, .profile-links { display: flex; gap: 14px; align-items: center; }
+.profile-links { justify-content: center; margin-top: 16px; }
+.profile-links a, #sign-out {
+    font-size: 14px;
+    color: #08776d;
+    background: transparent;
+    border: none;
+    text-decoration: none;
+}
+.profile-links a:hover, #sign-out:hover { text-decoration: underline; }
+@media (max-width: 540px) {
+    header { flex-wrap: wrap; gap: 8px; }
+    .portfolio-actions { gap: 6px; }
+}

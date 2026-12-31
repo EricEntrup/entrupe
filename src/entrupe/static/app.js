@@ -53,6 +53,9 @@ function previewResume(data) {
 printResume.onclick = () => window.print();
 document.querySelector("#close-preview").onclick = () => preview.close();
 
+const handle = location.pathname.startsWith("/p/") ? location.pathname.split("/")[2] : "";
+const previewMode = location.pathname === "/static/index.html" && window.parent !== window;
+const chatUrl = handle ? "/api/p/" + encodeURIComponent(handle) + "/chat" : "/api/chat";
 let busy = false;
 
 
@@ -114,7 +117,7 @@ function setBusy(value) {
 
 
 async function sendMessage(message) {
-    if (!message.trim() || busy) return;
+    if (previewMode || !message.trim() || busy) return;
 
     setBusy(true);
 
@@ -131,7 +134,7 @@ async function sendMessage(message) {
     );
 
     try {
-        const response = await fetch("/api/chat", {
+        const response = await fetch(chatUrl, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -196,21 +199,13 @@ input.addEventListener("input", () => {
 });
 
 
-document.querySelectorAll(".suggestion").forEach(button => {
-    button.addEventListener("click", () => {
-        sendMessage(button.textContent.trim());
-    });
-});
-
-
 resetButton.addEventListener("click", async () => {
     if (busy) return;
 
-    const response = await fetch("/api/reset", {
-        method: "POST"
-    });
-
-    if (!response.ok) return;
+    if (!handle) {
+        const response = await fetch("/api/reset", { method: "POST" });
+        if (!response.ok) return;
+    }
 
     sheet.replaceChildren();
     messages.replaceChildren();
@@ -235,5 +230,102 @@ async function showSources(url) {
     }
 }
 
-showSources("/api/sources");
-showSources("/api/github");
+function renderProfile(profile, demo = false) {
+    const name = profile.name.trim() || "Your name";
+    const first = name.split(/\s+/)[0];
+    document.title = name + " — AI Portfolio";
+    document.querySelector(".brand").textContent = name;
+    document.querySelector("h1").textContent = name;
+    document.querySelector(".avatar").textContent = name.split(/\s+/).slice(0, 2)
+        .map(word => Array.from(word)[0]).join("").toUpperCase();
+    document.querySelector(".title").textContent = profile.headline;
+    if (demo) {
+        showSources("/api/sources");
+        showSources("/api/github");
+    } else {
+        input.maxLength = 1500;
+        input.placeholder = "Ask about " + first + "’s experience…";
+        const links = document.createElement("nav");
+        links.className = "profile-links";
+        links.setAttribute("aria-label", "Professional links");
+        for (const [field, label, prefix] of [
+            ["github", "GitHub", "https://github.com/"],
+            ["linkedin", "LinkedIn", "https://www.linkedin.com/in/"]
+        ]) {
+            const slug = (profile[field] || "").trim().replace(/\/$/, "")
+                .replace("https://linkedin.com/in/", prefix).replace(prefix, "");
+            if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(slug)) continue;
+            const link = document.createElement("a");
+            link.textContent = label + " ↗";
+            link.href = prefix + slug;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            links.append(link);
+        }
+        if (links.childElementCount) document.querySelector(".description").after(links);
+        const details = document.createElement("details");
+        details.className = "experience";
+        const summary = document.createElement("summary");
+        summary.textContent = "Experience and projects";
+        const bio = document.createElement("div");
+        bio.textContent = profile.bio;
+        details.append(summary, bio);
+        document.querySelector("#sources").after(details);
+    }
+    const prompts = demo ? ["What is Eric's professional background?","Show me his most interesting AI projects.","How does Eric approach software architecture?","What experience does Eric have leading teams?"] : [
+        "What is " + first + "’s professional background?",
+        "Which projects stand out and why?",
+        "What skills has " + first + " demonstrated?",
+        "What experience does " + first + " have leading teams?"
+    ];
+    for (const prompt of prompts) {
+        const button = document.createElement("button");
+        button.className = "suggestion";
+        button.textContent = prompt;
+        button.disabled = previewMode;
+        button.onclick = () => sendMessage(prompt);
+        document.querySelector(".suggestions").append(button);
+    }
+    if (previewMode) {
+        input.disabled = sendButton.disabled = resetButton.disabled = true;
+        input.placeholder = "Preview · chat is available after publishing";
+    }
+    document.body.hidden = false;
+}
+
+async function showOwnerControls() {
+    const response = await fetch("/api/me", {cache: "no-store"});
+    if (!response.ok || (await response.json()).handle !== handle) return;
+    const logout = document.querySelector("#sign-out");
+    logout.hidden = false;
+    logout.onclick = async () => {
+        const result = await fetch("/api/logout", {method: "POST"});
+        if (result.ok) location.replace("/studio");
+        else logout.textContent = "Retry sign out";
+    };
+}
+
+if (previewMode) {
+    window.addEventListener("message", event => {
+        if (event.origin === location.origin && event.source === window.parent) {
+            renderProfile(event.data);
+        }
+    });
+} else if (handle) {
+    showOwnerControls().catch(() => console.warn("Owner check unavailable"));
+    fetch("/api/p/" + encodeURIComponent(handle), {cache: "no-store"})
+        .then(response => {
+            if (!response.ok) throw new Error();
+            return response.json();
+        })
+        .then(data => renderProfile(data))
+        .catch(() => {
+            document.body.textContent = "Portfolio unavailable.";
+            document.body.hidden = false;
+        });
+} else if (location.pathname === "/eric") {
+    renderProfile({name: "Eric Entrup", headline: "Principal AI Research Engineer"}, true);
+    input.placeholder = "Ask about Eric or paste a job description and ask for a tailored résumé…";
+} else {
+    location.replace("/eric");
+}

@@ -1,5 +1,4 @@
 const byId = id => document.getElementById(id);
-const handle = location.pathname.split("/")[2];
 let action = "signup";
 let current;
 
@@ -34,7 +33,7 @@ function edit(data) {
     current = data;
     show("editor");
     byId("logout").hidden = false;
-    for (const field of ["name", "headline", "bio"]) {
+    for (const field of ["name", "headline", "bio", "github", "linkedin"]) {
         byId("profile").elements[field].value = data[field];
     }
     byId("state").textContent = data.published ? "Published" : "Private draft";
@@ -43,19 +42,14 @@ function edit(data) {
     byId("share").hidden = !data.published;
     byId("share").href = "/p/" + data.handle;
     byId("share").textContent = byId("share").href;
+    byId("share").target = "_self";
 }
 
 function display(data) {
     show("visitor");
-    byId("person").textContent = data.name || "Your name";
-    byId("role").textContent = data.headline;
-    byId("bio").textContent = data.bio;
-    byId("ask").hidden = !handle;
-    byId("back").hidden = Boolean(handle);
-    if (!handle) {
-        byId("label").textContent = "Preview · unsaved changes";
-        document.querySelector("details").open = true;
-    }
+    const frame = byId("portfolio-preview");
+    frame.onload = () => frame.contentWindow.postMessage(data, location.origin);
+    frame.src = "/static/index.html";
 }
 
 byId("dismiss").onclick = () => {
@@ -114,23 +108,4 @@ byId("profile").onsubmit = event => { event.preventDefault(); saveProfile(true);
 byId("draft").onclick = () => saveProfile(false);
 byId("preview-profile").onclick = () => display(fields());
 byId("back").onclick = () => show("editor");
-byId("ask").onsubmit = event => {
-    event.preventDefault();
-    run(event.submitter, async () => {
-        const message = byId("question").value;
-        byId("notice").textContent = "Reading the portfolio…";
-        const result = await api("p/" + handle + "/chat", "POST", {message});
-        const article = document.createElement("article");
-        article.textContent = message + "\n\n" + result.response;
-        byId("answers").append(article);
-        byId("question").value = "";
-        byId("notice").textContent = "";
-    });
-};
-if (handle) {
-    api("p/" + encodeURIComponent(handle)).then(display).catch(() => {
-        byId("notice").textContent = "This portfolio is unavailable.";
-    });
-} else {
-    api("me").then(edit).catch(() => show("account"));
-}
+api("me").then(edit).catch(() => show("account"));

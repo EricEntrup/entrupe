@@ -3,24 +3,27 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Eric Entrup — AI Portfolio</title>
-        <link rel="stylesheet" href="/static/styles.css?v=skill2">
+        <title>AI Portfolio — AI Portfolio</title>
+        <link rel="stylesheet" href="/static/styles.css?v=links9">
         <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
     </head>
-    <body>
+    <body hidden>
         <header>
-            <div class="brand">Eric Entrup</div>
+            <div class="brand">AI Portfolio</div>
+            <div class="portfolio-actions">
+            <button hidden id="sign-out">Sign out</button>
             <button id="reset">
                 + New conversation
             </button>
+            </div>
         </header>
         <main>
             <section id="welcome">
-                <div class="avatar">EE</div>
-                <h1>Eric Entrup</h1>
+                <div class="avatar"></div>
+                <h1>AI Portfolio</h1>
                 <p class="title">
-                    Principal AI Research Engineer
+                    
                 </p>
                 <p class="description">
                     Ask about my experience, explore my projects,
@@ -44,20 +47,7 @@
                         </svg>LinkedIn
                     </span>
                 </div>
-                <div class="suggestions">
-                    <button class="suggestion">
-                        What is Eric's professional background?
-                    </button>
-                    <button class="suggestion">
-                        Show me his most interesting AI projects.
-                    </button>
-                    <button class="suggestion">
-                        How does Eric approach software architecture?
-                    </button>
-                    <button class="suggestion">
-                        What experience does Eric have leading teams?
-                    </button>
-                </div>
+                <div class="suggestions"></div>
             </section>
             <section id="messages" aria-live="polite"></section>
         </main>
@@ -68,7 +58,7 @@
                     rows="1"
                     maxlength="20000"
                     aria-label="Ask a question"
-                    placeholder="Ask about Eric or paste a job description and ask for a tailored résumé…"
+                    placeholder="Ask about this portfolio…"
                 ></textarea>
                 <button id="send" type="submit" aria-label="Send">
                     ↑
@@ -92,6 +82,6 @@
             <p id="review"></p>
             <article id="sheet"></article>
         </dialog>
-        <script src="/static/app.js?v=skill2"></script>
+        <script src="/static/app.js?v=links9"></script>
     </body>
 </html>

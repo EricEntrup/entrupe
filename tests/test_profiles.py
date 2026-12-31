@@ -21,12 +21,23 @@ def test_portfolios(tmp_path, monkeypatch):
     body = dict(name="Alex", headline="Engineer", bio="Built search", published=False)
     assert alex.put("/api/me", json=body).is_success
     url = "/api/p/alex"
+    assert visitor.get("/p/alex").status_code == 404
     assert visitor.get(url).status_code == 404
     assert visitor.post(url + "/chat", json={"message": "Skills?"}).status_code == 404
     assert visitor.post("/api/accounts/signup", json=dict(creds, handle="jules")).is_success
     assert visitor.put("/api/me", json=dict(body, name="Jules", bio="Private draft")).is_success
     assert alex.put("/api/me", json=dict(body, published=True)).is_success
-    assert set(visitor.get(url).json()) == {*body, "handle"}
+    assert visitor.get(url).json()["github"] == ""
+    assert alex.put("/api/me", json=dict(body, github="javascript:alert(1)")).status_code == 422
+    linked = dict(body, published=True, github="alex", linkedin="https://linkedin.com/in/alex")
+    assert alex.put("/api/me", json=linked).is_success
+    assert visitor.get(url).json()["linkedin"] == "https://www.linkedin.com/in/alex"
+    assert visitor.get(url).json()["github"] == "https://github.com/alex"
+    assert set(visitor.get(url).json()) == {*body, "handle", "github", "linkedin"}
+    page = visitor.get("/p/alex")
+    assert 'id="chat-form"' in page.text
+    assert "Eric Entrup" not in page.text
+    assert "Private draft" not in page.text
     assert visitor.get(url).json()["name"] == "Alex"
 
     class Model:

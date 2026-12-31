@@ -22,9 +22,9 @@ button:disabled { opacity: .55; }
 #account button { width: 100%; margin-top: 14px; }
 #switch { border: none; color: #08796e; }
 #notice { color: #913f25; }
-details, #answers article { padding: 16px; border-radius: 12px; margin: 20px 0; }
-#answers article { background: #f3faf8; border-left: 3px solid #0d9488; }
-#bio, article, #share { white-space: pre-wrap; overflow-wrap: anywhere; }
+main:has(#visitor:not([hidden])) { width: 96%; margin: 0 auto; padding: 0; }
+#portfolio-preview { width: 100%; height: 78dvh; border: 1px solid #eee; margin-top: 10px; }
+#share { overflow-wrap: anywhere; }
 #share:not([hidden]) { display: block; margin-top: 16px; }
 
 [hidden] { display: none !important; }
