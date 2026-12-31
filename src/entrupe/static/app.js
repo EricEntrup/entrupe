@@ -61,8 +61,19 @@ function previewResume(data) {
         for (const degree of data.degrees) line("p", degree);
     }
     preview.showModal();
+    // Preserve the first accomplishment for each position when fitting one page.
+    const lists = [...sheet.querySelectorAll("ul")];
     let size = 11;
     sheet.style.fontSize = "11pt";
+    while (sheet.scrollHeight > sheet.clientHeight && size > 10) {
+        size -= 0.25;
+        sheet.style.fontSize = size + "pt";
+    }
+    while (sheet.scrollHeight > sheet.clientHeight) {
+        const longest = lists.slice().sort((a, b) => b.children.length - a.children.length)[0];
+        if (!longest || longest.children.length <= 2) break;
+        longest.lastElementChild.remove();
+    }
     while (sheet.scrollHeight > sheet.clientHeight && size > 9) {
         size -= 0.25;
         sheet.style.fontSize = size + "pt";
