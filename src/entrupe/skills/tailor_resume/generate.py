@@ -25,13 +25,16 @@ SKILL = (Path(__file__).with_name("SKILL.md")).read_text(encoding="utf-8")
 ROUTING, PROMPT = SKILL.split("## Writing")
 
 
-def tailor(posting: str):
+def tailor(posting: str, candidate: dict | None = None):
     from ...agent import openrouter_model
 
-    path = document_paths().get("resume")
-    if not path:
-        raise HTTPException(503, "The résumé is unavailable.")
-    source = path.read_text(encoding="utf-8")
+    if candidate:
+        source = candidate["bio"]
+    else:
+        path = document_paths().get("resume")
+        if not path:
+            raise HTTPException(503, "The résumé is unavailable.")
+        source = path.read_text(encoding="utf-8")
     sections = re.split(r"(?m)^### ", source)
     jobs = {}
     skills = set()
@@ -46,12 +49,16 @@ def tailor(posting: str):
         elif ";" in body:
             skills.update(item.strip() for item in body.split(";"))
 
+    prompt = PROMPT
+    if candidate and not jobs:
+        jobs[1] = ("Selected accomplishments", source)
+        prompt += "\nFor unstructured profiles, use role 1 for every highlight. Return no skills."
     if not jobs:
         raise HTTPException(503, "The résumé has no recognized experience entries.")
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     writer = model.with_structured_output(Draft, method="function_calling")
-    draft = writer.invoke([("system", PROMPT), ("human", source), ("human", posting)])
+    draft = writer.invoke([("system", prompt), ("human", source), ("human", posting)])
     if not draft:
         raise HTTPException(422, "Paste a job description with responsibilities and requirements.")
 
@@ -60,14 +67,14 @@ def tailor(posting: str):
         bullets = [
             item.text for item in draft.highlights
             if item.role == number and len(item.evidence.strip()) >= 12
-            and item.evidence.strip() in body
+            and " ".join(item.evidence.split()) in " ".join(body.split())
         ]
         if bullets:
             experience.append({"title": title, "bullets": bullets})
     if not experience:
         raise HTTPException(422, "No experience could be verified for this role. Try a fuller posting.")
     return {
-        "name": source.splitlines()[0].lstrip("# "),
+        "name": candidate["name"] if candidate else source.splitlines()[0].lstrip("# "),
         "target": draft.target,
         "profile": draft.profile,
         "experience": experience,
