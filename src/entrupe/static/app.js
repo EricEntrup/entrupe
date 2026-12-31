@@ -6,6 +6,61 @@ const sendButton = document.querySelector("#send");
 const resetButton = document.querySelector("#reset");
 const main = document.querySelector("main");
 
+const tailor = document.querySelector("#tailor");
+const preview = document.querySelector("#preview");
+const sheet = document.querySelector("#sheet");
+const printResume = document.querySelector("#print-resume");
+const defaultPrompt = input.placeholder;
+
+tailor.onchange = () => {
+    input.placeholder = tailor.checked ? "Paste the job description to tailor Eric’s résumé…" : defaultPrompt;
+    input.focus();
+};
+
+function previewResume(data) {
+    sheet.replaceChildren();
+    function line(tag, value) {
+        const el = document.createElement(tag);
+        el.textContent = value;
+        sheet.append(el);
+    }
+    line("small", "AI Research   ·   Systems Architecture   ·   Technical Leadership");
+    line("h1", data.name);
+    line("div", data.target);
+    line("a", "ericentrup.com/eric");
+    sheet.lastChild.href = "https://ericentrup.com/eric";
+    line("h2", "✦  Executive Profile");
+    line("p", data.profile);
+    line("h2", "◆  Professional Experience");
+    for (const job of data.experience) {
+        line("h3", job.title);
+        for (const bullet of job.bullets) line("p", "•  " + bullet);
+    }
+    if (data.skills.length) {
+        line("h2", "Technical Expertise");
+        line("p", data.skills.join("  ·  "));
+    }
+    if (data.degrees.length) {
+        line("h2", "Education");
+        for (const degree of data.degrees) line("p", degree);
+    }
+    preview.showModal();
+    let size = 11;
+    sheet.style.fontSize = "11pt";
+    while (sheet.scrollHeight > sheet.clientHeight && size > 9) {
+        size -= 0.25;
+        sheet.style.fontSize = size + "pt";
+    }
+    printResume.disabled = sheet.scrollHeight > sheet.clientHeight;
+    document.querySelector("#review").textContent = printResume.disabled
+        ? "Draft exceeds one page. Please regenerate."
+        : "Review the draft for accuracy before sharing.";
+    preview.scrollTop = 0;
+}
+
+printResume.onclick = () => window.print();
+document.querySelector("#close-preview").onclick = () => preview.close();
+
 let busy = false;
 
 
@@ -60,6 +115,7 @@ function addMessage(role, content) {
 
 
 function setBusy(value) {
+    tailor.disabled = value;
     busy = value;
     sendButton.disabled = value;
     resetButton.disabled = value;
@@ -69,6 +125,7 @@ function setBusy(value) {
 async function sendMessage(message) {
     if (!message.trim() || busy) return;
 
+    const writing = tailor.checked;
     setBusy(true);
 
     welcome.hidden = true;
@@ -80,11 +137,11 @@ async function sendMessage(message) {
 
     const loading = addMessage(
         "loading",
-        "Reviewing experience and supporting evidence..."
+        writing ? "Drafting your one-page résumé…" : "Reviewing experience and supporting evidence..."
     );
 
     try {
-        const response = await fetch("/api/chat", {
+        const response = await fetch(writing ? "/api/resume" : "/api/chat", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -100,14 +157,24 @@ async function sendMessage(message) {
 
         loading.remove();
 
-        addMessage("assistant", data.response);
+        if (writing) {
+            const card = addMessage("resume-card", "");
+            const open = document.createElement("button");
+            open.className = "resume-open";
+            open.textContent = "View résumé · " + data.target;
+            open.onclick = () => previewResume(data);
+            card.replaceChildren(open);
+            previewResume(data);
+        } else {
+            addMessage("assistant", data.response);
+        }
 
     } catch (error) {
         loading.remove();
 
         addMessage(
             "error",
-            "Unable to retrieve a response. Please try again."
+            writing ? "Couldn’t draft a résumé. Please paste the full job posting and retry." : "Unable to retrieve a response. Please try again."
         );
 
         console.error(error);
@@ -141,6 +208,8 @@ input.addEventListener("input", () => {
 
 document.querySelectorAll(".suggestion").forEach(button => {
     button.addEventListener("click", () => {
+        tailor.checked = false;
+        tailor.onchange();
         sendMessage(button.textContent.trim());
     });
 });
@@ -155,6 +224,9 @@ resetButton.addEventListener("click", async () => {
 
     if (!response.ok) return;
 
+    tailor.checked = false;
+    tailor.onchange();
+    sheet.replaceChildren();
     messages.replaceChildren();
     welcome.hidden = false;
 

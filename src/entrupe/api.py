@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from .agent import get_agent
+from .resume import tailor
 from .sources import document_paths, github_tools
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -62,6 +63,11 @@ def landing():
 @app.get("/eric")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.post("/api/resume")
+def resume(body: ChatRequest):
+    return tailor(body.message)
 
 
 @app.post("/api/chat")

@@ -4,7 +4,7 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Eric Entrup — AI Portfolio</title>
-        <link rel="stylesheet" href="/static/styles.css?v=teal5">
+        <link rel="stylesheet" href="/static/styles.css?v=resume1">
         <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/lib/marked.umd.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
     </head>
@@ -62,6 +62,7 @@
             <section id="messages" aria-live="polite"></section>
         </main>
         <footer>
+            <label class="tailor"><input type="checkbox" id="tailor"> Tailor résumé to a job description</label>
             <form id="chat-form">
                 <textarea
                     id="message"
@@ -84,6 +85,14 @@
                 </a>
             </div>
         </footer>
-        <script src="/static/app.js?v=sources6"></script>
+        <dialog id="preview" aria-label="Tailored résumé">
+            <div class="actions">
+                <button id="close-preview">Close</button>
+                <button id="print-resume">Print / Save as PDF</button>
+            </div>
+            <p id="review"></p>
+            <article id="sheet"></article>
+        </dialog>
+        <script src="/static/app.js?v=resume1"></script>
     </body>
 </html>
