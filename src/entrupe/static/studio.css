@@ -1,0 +1,32 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #171717; font: 16px/1.5 system-ui,sans-serif; }
+header, .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+header { padding: 20px 5%; justify-content: space-between; }
+header a { color: inherit; text-decoration: none; font-weight: 700; font-size: 24px; letter-spacing: -.06em; }
+span, a, small, summary { color: #08796e; }
+main { width: min(620px,90%); margin: 5vh auto; padding-bottom: 48px; }
+#account { max-width: 430px; margin: auto; }
+small { display: block; font-weight: 600; margin-top: 20px; }
+h1 { font-size: clamp(32px,5vw,48px); line-height: 1.08; letter-spacing: -.05em; margin: 12px 0 20px; }
+h2 { font-size: 20px; font-weight: 500; }
+p { color: #626262; font-size: 14px; }
+label { display: block; font-weight: 550; margin: 20px 0 6px; }
+input, textarea, button { font: inherit; border: 1px solid #dce2e2; border-radius: 10px; padding: 11px 15px; background: white; color: inherit; }
+input, textarea { display: block; width: 100%; margin-top: 7px; font-weight: 400; resize: vertical; }
+:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+button, summary { cursor: pointer; }
+button:hover, details { background: #f5f7f7; }
+.primary { background: #171717; color: white; }
+.primary:hover { background: #08796e; }
+button:disabled { opacity: .55; }
+#account button { width: 100%; margin-top: 14px; }
+#switch { border: none; color: #08796e; }
+#notice { color: #913f25; }
+details, #answers article { padding: 16px; border-radius: 12px; margin: 20px 0; }
+#answers article { background: #f3faf8; border-left: 3px solid #0d9488; }
+#bio, article, #share { white-space: pre-wrap; overflow-wrap: anywhere; }
+#share:not([hidden]) { display: block; margin-top: 16px; }
+
+[hidden] { display: none !important; }
+#backup { padding: 16px; background: #edf9f6; border-radius: 12px; }
+#backup code { display: block; overflow-wrap: anywhere; margin: 12px 0; }
