@@ -20,6 +20,6 @@ Write 16–25 words per bullet. Describe the work, engineering decision and outc
 where known. Adapt wording to the posting without borrowing facts from it.
 For distributed systems and agent roles, prioritize scale, orchestration, retrieval,
 evaluation and deployment over vision details when the source supports them.
-For each bullet copy a short continuous exact phrase from that role as evidence.
+For each bullet return the supporting source_line number within that role.
 Avoid repetition, fabricated metrics, invented roles and generic filler.
 Select up to ten relevant exact skills. Preserve degrees and employment dates.
