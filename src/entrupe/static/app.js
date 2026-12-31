@@ -72,7 +72,7 @@ function previewResume(data) {
     }
     while (sheet.scrollHeight > sheet.clientHeight) {
         const longest = lists.slice().sort((a, b) => b.children.length - a.children.length)[0];
-        if (!longest || longest.children.length <= 2) break;
+        if (!longest || longest.children.length <= 1) break;
         longest.lastElementChild.remove();
     }
     while (sheet.scrollHeight > sheet.clientHeight && size > 9) {
@@ -97,7 +97,12 @@ function previewResume(data) {
 const resumeStyle = document.createElement("style");
 resumeStyle.textContent = `
 #sheet { print-color-adjust: exact; -webkit-print-color-adjust: exact; color:#191d1c; }
-#sheet header { border-top:4px solid #087f73; padding:1em 1.2em; background:#f4faf8; }
+#sheet header { display:grid; grid-template-columns: minmax(0,1fr) auto;
+    align-items:center; justify-content:normal; column-gap:1em; line-height:1.2;
+    border-top:4px solid #087f73; padding:1em 1.2em; background:#f4faf8; }
+#sheet header small, #sheet header h1 { grid-column:1 / -1; }
+#sheet header a { white-space:nowrap; }
+#sheet header div { font-size:1.08em; }
 #sheet h1 { font-family:Georgia,serif; letter-spacing:-.035em; }
 #sheet small { font-size:.78em; }
 #sheet h2 { display:flex; align-items:center; gap:.55em; margin:.8em 0 .35em; }
@@ -224,6 +229,12 @@ async function sendMessage(message) {
         });
 
         if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            if (typeof error?.detail === "string") {
+                loading.remove();
+                addMessage("assistant", error.detail);
+                return;
+            }
             throw new Error("Request failed");
         }
 
