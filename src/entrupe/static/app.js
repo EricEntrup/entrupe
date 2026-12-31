@@ -50,6 +50,37 @@ function previewResume(data) {
     preview.scrollTop = 0;
 }
 
+const downloadHtml = document.createElement("button");
+downloadHtml.type = "button";
+downloadHtml.textContent = "Download HTML";
+printResume.before(downloadHtml);
+downloadHtml.onclick = () => {
+    const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Professional résumé</title>
+<style>
+@page { size: letter; margin: 0.55in; }
+body { margin: auto; max-width: 7.4in; padding: 5%; color: #191d1c;
+       font: 11pt/1.45 Arial, sans-serif; overflow-wrap: anywhere; }
+small, h2 { color: #087f73; text-transform: uppercase; letter-spacing: .09em; }
+small { font-size: 9pt; }
+h1 { font: bold 30pt Georgia, serif; margin: .15em 0; }
+h1 + div { font-size: 14pt; font-weight: bold; }
+a { color: #087f73; }
+h2 { font-size: 11pt; border-bottom: 1px solid #a8e6d5; padding-bottom: 4px; margin: 18px 0 6px; }
+h3 { font-size: 11pt; margin: 12px 0 4px; }
+h2, h3 { break-after: avoid; }
+p { margin: 4px 0; break-inside: avoid; }
+@media print { body { padding: 0; font-size: 10pt; } }
+</style></head><body><main>${sheet.innerHTML}</main></body></html>`;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([html], {type: "text/html;charset=utf-8"}));
+    link.download = sheet.querySelector("h1").textContent.replace(/\s+/g, "-") + "-resume.html";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
 printResume.onclick = () => window.print();
 document.querySelector("#close-preview").onclick = () => preview.close();
 
@@ -269,9 +300,9 @@ function renderProfile(profile, demo = false) {
         if (profile.bio?.trim()) {
             const resume = document.createElement("a");
             resume.href = "data:text/plain;charset=utf-8," + encodeURIComponent(profile.bio);
-            resume.download = name.trim().replace(/\s+/g, "-") + "-resume.txt";
-            resume.title = "Download résumé (.txt)";
-            resume.append(documentIcon, "Résumé");
+            resume.download = name.trim().replace(/\s+/g, "-") + "-profile.txt";
+            resume.title = "Download profile (.txt)";
+            resume.append(documentIcon, "Profile");
             links.append(resume);
         }
         for (const [field, label, prefix] of [
