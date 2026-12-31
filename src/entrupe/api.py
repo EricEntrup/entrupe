@@ -44,7 +44,13 @@ app.add_middleware(
     https_only=bool(os.getenv("RENDER")),
 )
 
-if os.getenv("PORTFOLIO_DB"):
+if db_path := os.getenv("PORTFOLIO_DB"):
+    if os.getenv("RENDER") and (
+        not os.getenv("SESSION_SECRET") or not Path(db_path).resolve().is_relative_to("/var/data")
+        or not os.path.ismount("/var/data")
+    ):
+        raise RuntimeError("Mount /var/data and set SESSION_SECRET before enabling accounts.")
+
     app.include_router(router)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

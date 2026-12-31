@@ -29,6 +29,10 @@ def database():
                 expires INTEGER, name TEXT DEFAULT '', headline TEXT DEFAULT '',
                 bio TEXT DEFAULT '', published INTEGER DEFAULT 0, requests INTEGER DEFAULT 0,
                 window INTEGER DEFAULT 0)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS recovery (
+                handle TEXT PRIMARY KEY, digest BLOB NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS attempts (
+                bucket TEXT PRIMARY KEY, count INTEGER, expires INTEGER)""")
             yield db
     finally:
         db.close()
@@ -37,6 +41,55 @@ def database():
 class Credentials(BaseModel):
     handle: str = Field(pattern=r"^[a-z][a-z0-9-]{2,29}$")
     password: str = Field(min_length=12, max_length=256)
+
+
+class ResetCredentials(Credentials):
+    code: str = Field(min_length=1, max_length=128)
+
+
+def throttle(request: Request, action: str, handle: str):
+    address = request.client.host if request.client else "unknown"
+    now = int(time())
+    limits = [(f"ip:{address}", 15, 900), ("total", 100, 900)]
+    if action == "signup":
+        limits.append((f"signup:{address}", 4, 3600))
+    else:
+        limits.append((f"{action}:{handle}", 6, 900))
+    with database() as db:
+        db.execute("DELETE FROM attempts WHERE expires<=?", (now,))
+        for key, limit, duration in limits:
+            row = db.execute(
+                """INSERT INTO attempts VALUES (?,1,?) ON CONFLICT(bucket)
+                   DO UPDATE SET count=count+1 RETURNING count""", (key, now+duration)
+            ).fetchone()
+            if row["count"] > limit:
+                raise HTTPException(429, "Too many attempts. Try again later.")
+
+
+def password_hash(password, salt):
+    return hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=3, maxmem=67108864)
+
+
+def rotate_code(db, handle):
+    code = secrets.token_urlsafe(24)
+    db.execute("INSERT OR REPLACE INTO recovery VALUES(?,?)",
+               (handle, hashlib.sha256(code.encode()).digest()))
+    return code
+
+
+@router.post("/api/recover")
+def recover(body: ResetCredentials, request: Request, response: Response):
+    throttle(request, "recover", body.handle)
+    with database() as db:
+        digest = hashlib.sha256(body.code.strip().encode()).digest()
+        if not db.execute("DELETE FROM recovery WHERE handle=? AND digest=?",
+                          (body.handle, digest)).rowcount:
+            raise HTTPException(401, "Invalid username or recovery code.")
+        salt = secrets.token_bytes(16)
+        db.execute("UPDATE portfolios SET salt=?,digest=?,session=NULL WHERE handle=?",
+                   (salt, password_hash(body.password, salt), body.handle))
+        response.headers["Cache-Control"] = "no-store"
+        return {"code": rotate_code(db, body.handle)}
 
 
 class Profile(BaseModel):
@@ -76,15 +129,15 @@ def status():
 
 
 @router.post("/api/accounts/{action}")
-def account(action: str, body: Credentials, request: Request):
+def account(action: str, body: Credentials, request: Request, response: Response):
     if action not in ("signup", "login") or body.handle == "eric":
         raise HTTPException(400, "Choose another username.")
+    throttle(request, action, body.handle)
+    response.headers["Cache-Control"] = "no-store"
     with database() as db:
         row = db.execute("SELECT * FROM portfolios WHERE handle=?", (body.handle,)).fetchone()
         salt = row["salt"] if row else secrets.token_bytes(16)
-        digest = hashlib.scrypt(
-            body.password.encode(), salt=salt, n=32768, r=8, p=3, maxmem=67108864
-        )
+        digest = password_hash(body.password, salt)
         if action == "signup":
             try:
                 db.execute(
@@ -101,7 +154,10 @@ def account(action: str, body: Credentials, request: Request):
             (token, time() + 604800, body.handle),
         )
         request.session.update(owner=body.handle, token=token)
-        return profile(owner(request, db))
+        result = profile(owner(request, db))
+        if action == "signup":
+            result["code"] = rotate_code(db, body.handle)
+        return result
 
 
 @router.post("/api/logout")

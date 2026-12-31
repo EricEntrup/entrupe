@@ -58,8 +58,23 @@ function display(data) {
     }
 }
 
+byId("dismiss").onclick = () => {
+    byId("backup-code").textContent = "";
+    byId("backup").hidden = true;
+};
+byId("forgot").onclick = () => {
+    action = "recover";
+    byId("code-field").hidden = false;
+    byId("credentials").elements.code.disabled = false;
+    byId("heading").textContent = "Reset your password";
+    byId("submit-account").textContent = "Set new password";
+    byId("credentials").elements.password.autocomplete = "new-password";
+    byId("switch").textContent = "Back to sign in";
+};
 byId("switch").onclick = () => {
-    action = action === "signup" ? "login" : "signup";
+    byId("code-field").hidden = true;
+    byId("credentials").elements.code.disabled = true;
+    action = action !== "login" ? "login" : "signup";
     byId("heading").textContent = action === "login" ? "Welcome back" : "Create your AI portfolio";
     byId("submit-account").textContent = action === "login" ? "Sign in" : "Create account";
     byId("switch").textContent = action === "login" ? "Create an account" : "Already have an account? Sign in";
@@ -68,7 +83,14 @@ byId("switch").onclick = () => {
 byId("credentials").onsubmit = event => {
     event.preventDefault();
     run(byId("submit-account"), async () => {
-        edit(await api("accounts/" + action, "POST", Object.fromEntries(new FormData(event.target))));
+        const data = await api(action === "recover" ? "recover" : "accounts/" + action,
+            "POST", Object.fromEntries(new FormData(event.target)));
+        if (data.code) {
+            byId("backup-code").textContent = data.code;
+            byId("backup").hidden = false;
+        }
+        if (action === "recover") byId("switch").click();
+        else edit(data);
         event.target.reset();
     });
 };

@@ -10,6 +10,8 @@
 <body>
 <header><a href="/">entrupe<span>.</span></a><button id="logout" hidden>Sign out</button></header>
 <main>
+<aside id="backup" hidden>Save this one-time recovery code in your password manager before leaving. It is the only way to reset your password.
+<code id="backup-code"></code><button id="dismiss">I saved it</button></aside>
 <section id="account" hidden>
 <small>Portfolio studio</small>
 <h1 id="heading">Create your AI portfolio</h1>
@@ -17,10 +19,12 @@
 <form id="credentials">
 <label>Username<input name="handle" required pattern="[a-z][a-z0-9-]{2,29}" placeholder="alex-chen" autocomplete="username"></label>
 <p>3–30 lowercase letters, numbers or hyphens. Start with a letter.</p>
+<label hidden id="code-field">Recovery code<input name="code" disabled autocomplete="off"></label>
 <label>Password<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></label>
 <button class="primary" id="submit-account">Create account</button>
 </form>
 <button id="switch">Already have an account? Sign in</button>
+<button id="forgot">Forgot password?</button>
 </section>
 <section id="editor" hidden>
 <small id="state"></small>

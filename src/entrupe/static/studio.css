@@ -26,3 +26,7 @@ details, #answers article { padding: 16px; border-radius: 12px; margin: 20px 0; 
 #answers article { background: #f3faf8; border-left: 3px solid #0d9488; }
 #bio, article, #share { white-space: pre-wrap; overflow-wrap: anywhere; }
 #share:not([hidden]) { display: block; margin-top: 16px; }
+
+[hidden] { display: none !important; }
+#backup { padding: 16px; background: #edf9f6; border-radius: 12px; }
+#backup code { display: block; overflow-wrap: anywhere; margin: 12px 0; }

@@ -42,3 +42,22 @@ def test_portfolios(tmp_path, monkeypatch):
     assert alex.post("/api/logout").is_success
     assert alex.get("/api/me").status_code == 401
     assert alex.post("/api/accounts/login", json=creds).json()["bio"] == "Built search"
+
+
+def test_recovery_and_throttling(tmp_path, monkeypatch):
+    monkeypatch.setenv("PORTFOLIO_DB", str(tmp_path / "pilot.db"))
+    app = FastAPI()
+    app.add_middleware(SessionMiddleware, secret_key="test")
+    app.include_router(profiles.router)
+    client = TestClient(app)
+    user = {"handle": "alex", "password": "example-password"}
+    code = client.post("/api/accounts/signup", json=user).json()["code"]
+    reset = dict(user, password="new-example-password", code=code)
+    assert client.post("/api/recover", json=reset).json()["code"] != code
+    assert client.get("/api/me").status_code == 401
+    assert client.post("/api/recover", json=reset).status_code == 401
+    assert client.post("/api/accounts/login", json=user).status_code == 401
+    assert client.post("/api/accounts/login", json=dict(user, password=reset["password"])).is_success
+    for _ in range(4):
+        assert client.post("/api/accounts/login", json=user).status_code == 401
+    assert client.post("/api/accounts/login", json=user).status_code == 429
