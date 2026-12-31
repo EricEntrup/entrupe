@@ -16,11 +16,11 @@ function previewResume(data) {
         el.textContent = value;
         sheet.append(el);
     }
-    line("small", "AI Research   ·   Systems Architecture   ·   Technical Leadership");
+    line("small", currentProfile.headline);
     line("h1", data.name);
     line("div", data.target);
-    line("a", "ericentrup.com/eric");
-    sheet.lastChild.href = "https://ericentrup.com/eric";
+    line("a", location.host + location.pathname);
+    sheet.lastChild.href = location.origin + location.pathname;
     const header = document.createElement("header");
     header.append(...sheet.children);
     sheet.append(header);
@@ -96,9 +96,11 @@ document.head.append(resumeStyle);
 printResume.onclick = () => window.print();
 document.querySelector("#close-preview").onclick = () => preview.close();
 
-const handle = location.pathname.startsWith("/p/") ? location.pathname.split("/")[2] : "";
+const handle = location.pathname.split("/").filter(Boolean).pop();
+const profileUrl = "/api/p/" + encodeURIComponent(handle);
+let currentProfile;
 const previewMode = location.pathname === "/static/index.html" && window.parent !== window;
-const chatUrl = handle ? "/api/p/" + encodeURIComponent(handle) + "/chat" : "/api/chat";
+const chatUrl = profileUrl + "/chat";
 let busy = false;
 
 
@@ -261,8 +263,8 @@ input.addEventListener("input", () => {
 resetButton.addEventListener("click", async () => {
     if (busy) return;
 
-    if (!handle) {
-        const response = await fetch("/api/reset", { method: "POST" });
+    if (!previewMode) {
+        const response = await fetch(profileUrl + "/reset", { method: "POST" });
         if (!response.ok) return;
     }
 
@@ -289,7 +291,8 @@ async function showSources(url) {
     }
 }
 
-function renderProfile(profile, demo = false) {
+function renderProfile(profile) {
+    currentProfile = profile;
     const name = profile.name.trim() || "Your name";
     const first = name.split(/\s+/)[0];
     document.title = name + " — AI Portfolio";
@@ -298,12 +301,12 @@ function renderProfile(profile, demo = false) {
     document.querySelector(".avatar").textContent = name.split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0]).join("").toUpperCase();
     document.querySelector(".title").textContent = profile.headline;
-    if (demo) {
+    input.maxLength = 20000;
+    input.placeholder = "Ask about " + first + " or paste a job description and ask for a tailored résumé…";
+    if (profile.managed_sources) {
         showSources("/api/sources");
         showSources("/api/github");
     } else {
-        input.maxLength = 1500;
-        input.placeholder = "Ask about " + first + "’s experience…";
         const links = document.querySelector("#sources");
         links.setAttribute("aria-label", "Portfolio bio and external links");
         const icons = links.cloneNode(true);
@@ -335,7 +338,7 @@ function renderProfile(profile, demo = false) {
         }
         links.hidden = !links.childElementCount;
     }
-    const prompts = demo ? ["What is Eric's professional background?","Show me his most interesting AI projects.","How does Eric approach software architecture?","What experience does Eric have leading teams?"] : [
+    const prompts = [
         "What is " + first + "’s professional background?",
         "Which projects stand out and why?",
         "What skills has " + first + " demonstrated?",
@@ -363,7 +366,7 @@ if (previewMode) {
         }
     });
 } else if (handle) {
-    fetch("/api/p/" + encodeURIComponent(handle), {cache: "no-store"})
+    fetch(profileUrl, {cache: "no-store"})
         .then(response => {
             if (!response.ok) throw new Error();
             return response.json();
@@ -373,9 +376,6 @@ if (previewMode) {
             document.body.textContent = "Portfolio unavailable.";
             document.body.hidden = false;
         });
-} else if (location.pathname === "/eric") {
-    renderProfile({name: "Eric Entrup", headline: "Principal AI Research Engineer"}, true);
-    input.placeholder = "Ask about Eric or paste a job description and ask for a tailored résumé…";
 } else {
     location.replace("/eric");
 }
