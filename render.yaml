@@ -18,6 +18,4 @@ services:
         generateValue: true
       - key: PORTFOLIO_DB
         value: /var/data/portfolios.db
-      - key: PILOT_HANDLE
-        value: entrupe-check-92461
       - fromGroup: ENTRUPE

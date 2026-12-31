@@ -132,8 +132,6 @@ def status():
 def account(action: str, body: Credentials, request: Request, response: Response):
     if action not in ("signup", "login") or body.handle == "eric":
         raise HTTPException(400, "Choose another username.")
-    if action == "signup" and os.getenv("PILOT_HANDLE") and body.handle != os.getenv("PILOT_HANDLE"):
-        raise HTTPException(403, "Registration opens shortly.")
     throttle(request, action, body.handle)
     response.headers["Cache-Control"] = "no-store"
     with database() as db:
