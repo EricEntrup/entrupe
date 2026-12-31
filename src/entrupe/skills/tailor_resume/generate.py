@@ -4,9 +4,20 @@ import re
 from pathlib import Path
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from langchain_core.exceptions import OutputParserException
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ...sources import document_paths
+
+
+def shorten(value: str, limit: int) -> str:
+    if not isinstance(value, str) or len(value) <= limit:
+        return value
+    prefix = value[:limit]
+    sentence = prefix.rfind(". ")
+    if sentence >= limit // 2:
+        return prefix[:sentence + 1]
+    return prefix.rsplit(" ", 1)[0].rstrip(",;:")
 
 
 class Highlight(BaseModel):
@@ -15,11 +26,23 @@ class Highlight(BaseModel):
     source_line: int = Field(ge=1)
 
 
+    @field_validator("text", mode="before")
+    @classmethod
+    def fit_highlight(cls, value):
+        return shorten(value, 240)
+
+
 class Draft(BaseModel):
     target: str = Field(min_length=2, max_length=80)
     profile: str = Field(min_length=1, max_length=380)
     highlights: list[Highlight] = Field(min_length=1, max_length=11)
     skills: list[str] = Field(max_length=12)
+
+
+    @field_validator("target", "profile", mode="before")
+    @classmethod
+    def fit_summary(cls, value, info):
+        return shorten(value, 80 if info.field_name == "target" else 380)
 
 
 SKILL = (Path(__file__).with_name("SKILL.md")).read_text(encoding="utf-8")
@@ -98,7 +121,13 @@ def tailor(posting: str, candidate: dict | None = None):
     messages = [("system", prompt), ("human", material), ("human", posting)]
     verified = {number: [] for number in history}
     for attempt in range(2):
-        draft = writer.invoke(messages)
+        try:
+            draft = writer.invoke(messages)
+        except (ValidationError, OutputParserException) as exc:
+            if attempt:
+                raise HTTPException(422, "Could not format the résumé. Try a shorter posting.") from exc
+            messages.append(("system", "Return a concise valid draft with 6 highlights and 8 skills."))
+            continue
         if not draft:
             raise HTTPException(422, "Paste a job description with responsibilities and requirements.")
         for item in draft.highlights:
