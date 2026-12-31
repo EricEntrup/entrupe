@@ -64,30 +64,34 @@ function previewResume(data) {
     preview.showModal();
     // Preserve the first accomplishment for each position when fitting one page.
     const lists = [...sheet.querySelectorAll("ul")];
+    function overflows() {
+        const bottom = sheet.lastElementChild.getBoundingClientRect().bottom;
+        return bottom > sheet.getBoundingClientRect().bottom - 42;
+    }
     let size = 11;
     sheet.style.fontSize = "11pt";
-    while (sheet.scrollHeight > sheet.clientHeight && size > 10) {
+    while (overflows() && size > 10) {
         size -= 0.25;
         sheet.style.fontSize = size + "pt";
     }
-    while (sheet.scrollHeight > sheet.clientHeight) {
+    while (overflows()) {
         const longest = lists.slice().sort((a, b) => b.children.length - a.children.length)[0];
         if (!longest || longest.children.length <= 1) break;
         longest.lastElementChild.remove();
     }
-    while (sheet.scrollHeight > sheet.clientHeight && size > 9) {
+    while (overflows() && size > 9) {
         size -= 0.25;
         sheet.style.fontSize = size + "pt";
     }
     // Expand readable spacing only while the entire document still fits.
     for (let spacing = 1.45; spacing <= 1.71; spacing += 0.05) {
         sheet.style.lineHeight = spacing.toFixed(2);
-        if (sheet.scrollHeight > sheet.clientHeight) {
+        if (overflows()) {
             sheet.style.lineHeight = (spacing - 0.05).toFixed(2);
             break;
         }
     }
-    printResume.disabled = sheet.scrollHeight > sheet.clientHeight;
+    printResume.disabled = overflows();
     document.querySelector("#review").textContent = printResume.disabled
         ? "Draft exceeds one page. Please regenerate."
         : "Review the draft for accuracy before sharing.";
