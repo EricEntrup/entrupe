@@ -3,14 +3,10 @@
     {
       "source": "/eric",
       "destination": "/eric.html"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "/api/index"
     }
   ],
   "functions": {
-    "api/index.py": {
+    "api/*.py": {
       "includeFiles": "data/default-resume.md"
     }
   }
