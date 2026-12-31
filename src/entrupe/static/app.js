@@ -21,19 +21,43 @@ function previewResume(data) {
     line("div", data.target);
     line("a", "ericentrup.com/eric");
     sheet.lastChild.href = "https://ericentrup.com/eric";
-    line("h2", "✦  Executive Profile");
+    const header = document.createElement("header");
+    header.append(...sheet.children);
+    sheet.append(header);
+    function section(title, path) {
+        line("h2", title);
+        const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        icon.setAttribute("viewBox", "0 0 24 24");
+        icon.innerHTML = `<path fill="none" stroke="currentColor" stroke-width="2" d="${path}"/>`;
+        sheet.lastChild.prepend(icon);
+    }
+    section("Executive Profile", "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2");
     line("p", data.profile);
-    line("h2", "◆  Professional Experience");
+    sheet.lastChild.className = "summary-panel";
+    section("Professional Experience", "M3 7h18v14H3z M8 7V3h8v4 M3 12h18 M12 11v4");
     for (const job of data.experience) {
         line("h3", job.title);
-        for (const bullet of job.bullets) line("p", "•  " + bullet);
+        const list = document.createElement("ul");
+        for (const bullet of job.bullets) {
+            const item = document.createElement("li");
+            item.textContent = bullet;
+            list.append(item);
+        }
+        sheet.append(list);
     }
     if (data.skills.length) {
-        line("h2", "Technical Expertise");
-        line("p", data.skills.join("  ·  "));
+        section("Technical Expertise", "M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18");
+        const skills = document.createElement("section");
+        skills.className = "skill-panel";
+        for (const skill of data.skills) {
+            const tag = document.createElement("span");
+            tag.textContent = skill;
+            skills.append(tag);
+        }
+        sheet.append(skills);
     }
     if (data.degrees.length) {
-        line("h2", "Education");
+        section("Education", "M2 9l10-5 10 5-10 5z M6 11v6q6 5 12 0v-6 M22 9v9");
         for (const degree of data.degrees) line("p", degree);
     }
     preview.showModal();
@@ -50,36 +74,24 @@ function previewResume(data) {
     preview.scrollTop = 0;
 }
 
-const downloadHtml = document.createElement("button");
-downloadHtml.type = "button";
-downloadHtml.textContent = "Download HTML";
-printResume.before(downloadHtml);
-downloadHtml.onclick = () => {
-    const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Professional résumé</title>
-<style>
-@page { size: letter; margin: 0.55in; }
-body { margin: auto; max-width: 7.4in; padding: 5%; color: #191d1c;
-       font: 11pt/1.45 Arial, sans-serif; overflow-wrap: anywhere; }
-small, h2 { color: #087f73; text-transform: uppercase; letter-spacing: .09em; }
-small { font-size: 9pt; }
-h1 { font: bold 30pt Georgia, serif; margin: .15em 0; }
-h1 + div { font-size: 14pt; font-weight: bold; }
-a { color: #087f73; }
-h2 { font-size: 11pt; border-bottom: 1px solid #a8e6d5; padding-bottom: 4px; margin: 18px 0 6px; }
-h3 { font-size: 11pt; margin: 12px 0 4px; }
-h2, h3 { break-after: avoid; }
-p { margin: 4px 0; break-inside: avoid; }
-@media print { body { padding: 0; font-size: 10pt; } }
-</style></head><body><main>${sheet.innerHTML}</main></body></html>`;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([html], {type: "text/html;charset=utf-8"}));
-    link.download = sheet.querySelector("h1").textContent.replace(/\s+/g, "-") + "-resume.html";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-};
+const resumeStyle = document.createElement("style");
+resumeStyle.textContent = `
+#sheet { print-color-adjust: exact; -webkit-print-color-adjust: exact; color:#191d1c; }
+#sheet header { border-top:4px solid #087f73; padding:1em 1.2em; background:#f4faf8; }
+#sheet h1 { font-family:Georgia,serif; letter-spacing:-.035em; }
+#sheet small { font-size:.78em; }
+#sheet h2 { display:flex; align-items:center; gap:.55em; margin:.8em 0 .35em; }
+#sheet h2 svg { width:1em; height:1em; padding:.28em; box-sizing:content-box;
+    background:#087f73; color:white; border-radius:5px; }
+#sheet .summary-panel { padding:.7em 1em; background:#f4faf8; border-left:3px solid #087f73; }
+#sheet .skill-panel { display:flex; flex-wrap:wrap; gap:.35em; }
+#sheet .skill-panel span { padding:.15em .6em; background:#eef7f5; border:1px solid #cee5df;
+    border-radius:5px; font-size:.9em; color:#17594f; }
+#sheet li { margin:.15em 0; }
+#sheet li::marker { color:#087f73; }
+#sheet ul { margin:.25em 0; padding-left:1.3em; }
+`;
+document.head.append(resumeStyle);
 
 printResume.onclick = () => window.print();
 document.querySelector("#close-preview").onclick = () => preview.close();
