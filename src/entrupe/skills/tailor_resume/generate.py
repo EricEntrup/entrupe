@@ -94,7 +94,12 @@ def tailor(posting: str, candidate: dict | None = None):
         if " — " in title and title.endswith(")"):
             jobs[len(jobs) + 1] = (title, body)
         elif title.startswith("Education"):
-            degrees = [line.removeprefix("- ") for line in body.splitlines() if line.startswith("- ")]
+            degrees = [
+                line.removeprefix("- ") for line in body.splitlines()
+                if line.startswith("- ") and not re.search(
+                    r"clearance|TS/SCI|polygraph|top secret", line, re.IGNORECASE
+                )
+            ]
         elif ";" in body:
             skills.update(item.strip() for item in body.split(";"))
 
