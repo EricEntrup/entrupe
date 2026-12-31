@@ -162,19 +162,20 @@ resetButton.addEventListener("click", async () => {
     input.style.height = "auto";
     input.focus();
 });
-async function showSources() {
+async function showSources(url) {
     const row = document.querySelector("#sources");
     try {
-        const response = await fetch("/api/sources");
+        const response = await fetch(url);
         if (!response.ok) return;
         const status = await response.json();
         row.querySelectorAll("[data-source]").forEach(icon => {
-            icon.hidden = !status[icon.dataset.source];
+            if (status[icon.dataset.source]) icon.hidden = false;
         });
         row.hidden = !row.querySelector("[data-source]:not([hidden])");
     } catch {
-        row.hidden = true;
+        console.warn("Source check unavailable", url);
     }
 }
 
-showSources();
+showSources("/api/sources");
+showSources("/api/github");

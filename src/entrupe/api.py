@@ -2,7 +2,6 @@ import asyncio
 import os
 import secrets
 from contextlib import asynccontextmanager
-from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,14 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
+from .agent import get_agent
 from .sources import document_paths, github_tools
-
-
-@lru_cache
-def get_agent():
-    from .agent import get_agent as factory
-
-    return factory()
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -49,11 +42,16 @@ app.add_middleware(
     same_site="lax",
 )
 
-app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20_000)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
 @app.get("/")
@@ -61,7 +59,7 @@ def landing():
     return FileResponse(STATIC_DIR / "landing.html")
 
 
-@app.get("/eric/")
+@app.get("/eric")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
 

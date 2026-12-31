@@ -6,7 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
-DEFAULT_RESUME = Path(__file__).resolve().parents[2] / "data/default-resume.md"
+DEFAULT_RESUME = Path(__file__).resolve().parent / "data/default-resume.md"
 
 
 def document_paths():

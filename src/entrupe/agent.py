@@ -146,7 +146,7 @@ def openrouter_model(name: str) -> ChatOpenAI:
 
 @lru_cache
 def get_agent() -> PortfolioAgent:
-    workspace = Workspace("/tmp/workspace" if os.getenv("VERCEL") else "workspace")
+    workspace = Workspace(os.getenv("WORKSPACE_PATH", "workspace"))
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
 

@@ -45,7 +45,7 @@ def test_github(monkeypatch):
 
 def test_agent(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    for key in ["OPENAI_API_KEY", "GITHUB_TOKEN", "OPENAI_MODEL"]:
+    for key in ["OPENROUTER_API_KEY", "GITHUB_TOKEN", "OPENAI_MODEL"]:
         monkeypatch.setenv(key, "test")
     monkeypatch.setenv("KNOWLEDGE_PATH", str(tmp_path / "knowledge"))
     for source in ["resume", "linkedin"]:
@@ -69,7 +69,9 @@ def test_agent(tmp_path, monkeypatch):
     app.dependency_overrides[agent.get_agent] = lambda: portfolio
     try:
         with TestClient(app) as client:
-            assert client.get("/").is_success
+            assert '/eric' in client.get("/").text
+            assert 'id="chat-form"' in client.get("/eric").text
+            assert client.get("/health").json() == {"status": "ok"}
             assert client.get("/static/app.js").is_success
             thread = client.post("/api/chat", json={"message": "hello"}).json()["response"]
             assert client.post("/api/reset").is_success
