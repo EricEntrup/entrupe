@@ -11,6 +11,7 @@ const sheet = document.querySelector("#sheet");
 const printResume = document.querySelector("#print-resume");
 function previewResume(data) {
     sheet.replaceChildren();
+    sheet.style.lineHeight = "1.4";
     function line(tag, value) {
         const el = document.createElement(tag);
         el.textContent = value;
@@ -77,6 +78,14 @@ function previewResume(data) {
     while (sheet.scrollHeight > sheet.clientHeight && size > 9) {
         size -= 0.25;
         sheet.style.fontSize = size + "pt";
+    }
+    // Expand readable spacing only while the entire document still fits.
+    for (let spacing = 1.45; spacing <= 1.71; spacing += 0.05) {
+        sheet.style.lineHeight = spacing.toFixed(2);
+        if (sheet.scrollHeight > sheet.clientHeight) {
+            sheet.style.lineHeight = (spacing - 0.05).toFixed(2);
+            break;
+        }
     }
     printResume.disabled = sheet.scrollHeight > sheet.clientHeight;
     document.querySelector("#review").textContent = printResume.disabled
