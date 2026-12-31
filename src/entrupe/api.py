@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from .agent import get_agent
-from .profiles import router
+from .profiles import FEATURED, portfolio_page, public_router, router
 from .sources import document_paths, github_tools
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -52,6 +52,8 @@ if db_path := os.getenv("PORTFOLIO_DB"):
         raise RuntimeError("Mount /var/data and set SESSION_SECRET before enabling accounts.")
 
     app.include_router(router)
+else:
+    app.include_router(public_router)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -72,7 +74,7 @@ def landing():
 
 @app.get("/eric")
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    return portfolio_page(FEATURED["handle"])
 
 
 @app.post("/api/chat")
