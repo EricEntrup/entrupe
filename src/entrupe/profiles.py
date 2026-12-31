@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
 
-from .agent import get_agent, published_agent
+from .agent import published_agent
+from .sources import document_paths
 
 FEATURED = {"handle": "eric", "name": "Eric Entrup",
             "headline": "Principal AI Research Engineer", "managed_sources": True}
@@ -273,7 +274,10 @@ def charge_question(handle):
 
 def portfolio_agent(candidate):
     if candidate.get("managed_sources"):
-        return get_agent()
+        path = document_paths().get("resume")
+        if not path:
+            raise HTTPException(503, "Candidate profile unavailable.")
+        candidate = dict(candidate, bio=path.read_text(encoding="utf-8"))
     agent = published_agent(candidate["handle"], candidate["name"],
                             candidate["headline"], candidate["bio"])
     agent.expire_idle()
@@ -290,8 +294,7 @@ def answer(handle: str, body: Question, request: Request):
     result = agent.ask(body.message, f"{handle}:{session}")
     if isinstance(result, dict):
         return result
-    if "bio" in candidate:
-        result = format_evidence(result, candidate["bio"])
+    result = format_evidence(result, agent.candidate["bio"])
     return {"response": result}
 
 
@@ -306,8 +309,22 @@ def reset_profile(handle: str, request: Request):
 def format_evidence(answer: str, bio: str) -> str:
     """Only attribute excerpts found in the published profile."""
     source = "\n".join(bio.splitlines())
+    lines = bio.splitlines()
     output = []
-    for line in answer.splitlines():
+    seen = set()
+    for line in re.sub(r"\[SOURCE\s+(\d+)\]", r"\n[SOURCE \1]\n", answer).splitlines():
+        marker = re.fullmatch(r"\[SOURCE (\d+)\]", line.strip())
+        if marker:
+            number = int(marker[1])
+            if not 1 <= number <= len(lines) or number in seen:
+                continue
+            seen.add(number)
+            passage = lines[number - 1].strip().removeprefix("- ").strip()
+            if not passage or passage.startswith("#"):
+                continue
+            escaped = re.sub(r"([^\w\s])", r"\\\1", passage)
+            output.extend(["", f"> {escaped}", ">", f"> — **Candidate profile**, line {number}", ""])
+            continue
         text = line.strip()
         marked = text.startswith("EVIDENCE:")
         quote = re.fullmatch(r'(?:[-*>]\s*)?["“](.+)["”]', text)
