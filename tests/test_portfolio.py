@@ -27,7 +27,7 @@ def test_knowledge(tmp_path):
 
 def test_github(monkeypatch):
     client = Mock()
-    monkeypatch.setattr(github, "Github", lambda auth: client)
+    monkeypatch.setattr(github, "Github", lambda auth, **kwargs: client)
     public = SimpleNamespace(full_name="me/public", private=False)
     client.get_user.return_value.get_repos.return_value = [
         public,
