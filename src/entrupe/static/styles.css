@@ -438,17 +438,16 @@ button:disabled {
 .brand { min-width: 0; }
 #reset { flex-shrink: 0; }
 
-.portfolio-actions, .profile-links { display: flex; gap: 14px; align-items: center; }
+.profile-links { display: flex; gap: 14px; align-items: center; }
 .profile-links { justify-content: center; margin-top: 16px; }
-.profile-links a, #sign-out {
+.profile-links a {
     font-size: 14px;
     color: #08776d;
     background: transparent;
     border: none;
     text-decoration: none;
 }
-.profile-links a:hover, #sign-out:hover { text-decoration: underline; }
+.profile-links a:hover { text-decoration: underline; }
 @media (max-width: 540px) {
     header { flex-wrap: wrap; gap: 8px; }
-    .portfolio-actions { gap: 6px; }
 }

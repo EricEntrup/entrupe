@@ -293,18 +293,6 @@ function renderProfile(profile, demo = false) {
     document.body.hidden = false;
 }
 
-async function showOwnerControls() {
-    const response = await fetch("/api/me", {cache: "no-store"});
-    if (!response.ok || (await response.json()).handle !== handle) return;
-    const logout = document.querySelector("#sign-out");
-    logout.hidden = false;
-    logout.onclick = async () => {
-        const result = await fetch("/api/logout", {method: "POST"});
-        if (result.ok) location.replace("/studio");
-        else logout.textContent = "Retry sign out";
-    };
-}
-
 if (previewMode) {
     window.addEventListener("message", event => {
         if (event.origin === location.origin && event.source === window.parent) {
@@ -312,7 +300,6 @@ if (previewMode) {
         }
     });
 } else if (handle) {
-    showOwnerControls().catch(() => console.warn("Owner check unavailable"));
     fetch("/api/p/" + encodeURIComponent(handle), {cache: "no-store"})
         .then(response => {
             if (!response.ok) throw new Error();
