@@ -138,9 +138,9 @@ class PortfolioAgent:
 
 @lru_cache
 def get_agent() -> PortfolioAgent:
-    workspace = Workspace("workspace")
+    workspace = Workspace("/tmp/workspace" if os.getenv("VERCEL") else "workspace")
 
-    model = ChatOpenAI(model=os.environ["OPENAI_MODEL"])
+    model = ChatOpenAI(model=os.getenv("OPENAI_MODEL") or "gpt-4o-mini")
 
     tools = KnowledgeTools(
         knowledge_path=os.environ.get("KNOWLEDGE_PATH", workspace.knowledge),
