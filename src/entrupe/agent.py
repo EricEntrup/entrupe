@@ -148,7 +148,11 @@ def get_agent() -> PortfolioAgent:
     ).as_tools()
 
     sources = {}
-    if resume := os.getenv("RESUME_PATH"):
+    resume = os.getenv("RESUME_PATH") or str(
+        Path(__file__).resolve().parents[2] / "data/default-resume.md"
+    )
+    if Path(resume).is_file():
+        sources["resume"] = True
         tools += DocumentTools(resume, "resume").as_tools()
 
     if token := os.getenv("GITHUB_TOKEN"):
