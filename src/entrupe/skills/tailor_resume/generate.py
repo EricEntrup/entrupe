@@ -12,7 +12,7 @@ from ...sources import document_paths
 class Highlight(BaseModel):
     role: int
     text: str = Field(min_length=1, max_length=240)
-    evidence: str = Field(min_length=12, max_length=1400)
+    source_line: int = Field(ge=1)
 
 
 class Draft(BaseModel):
@@ -53,14 +53,22 @@ def tailor(posting: str, candidate: dict | None = None):
     prompt = PROMPT
     if candidate and not jobs:
         jobs[1] = ("Selected accomplishments", source)
-        prompt += "\nFor unstructured profiles, use role 1 for every highlight. Return no skills."
+        prompt += "\nFor unstructured profiles, use role 1 for every highlight. Select only verbatim skills from the source."
     if not jobs:
         raise HTTPException(503, "The résumé has no recognized experience entries.")
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     writer = model.with_structured_output(Draft, method="function_calling")
     history = dict(list(jobs.items())[:3])
-    material = json.dumps({"positions": history, "skills": sorted(skills)}, ensure_ascii=False)
+    lines = {number: [line.strip().removeprefix("- ") for line in body.splitlines()
+                      if len(line.strip()) >= 12] for number, (_, body) in history.items()}
+    positions = {n: {"title": history[n][0], "lines": dict(enumerate(values, 1))}
+                 for n, values in lines.items()}
+    material = json.dumps({"positions": positions, "skills": sorted(skills)}, ensure_ascii=False)
+    prompt += ("\nFor evidence use the integer source_line within each role. "
+               "Use different source lines for distinct bullets. Avoid generic phrases "
+               "like results-driven and proven ability. Do not infer achievements from the posting.")
+    used = set()
     messages = [("system", prompt), ("human", material), ("human", posting)]
     verified = {number: [] for number in history}
     for attempt in range(2):
@@ -70,15 +78,17 @@ def tailor(posting: str, candidate: dict | None = None):
         for item in draft.highlights:
             if item.role not in history:
                 continue
-            body = history[item.role][1]
-            evidence = " ".join(item.evidence.split())
-            if len(evidence) >= 12 and evidence in " ".join(body.split()):
-                if item.text not in verified[item.role]:
-                    verified[item.role].append(item.text)
+            key = (item.role, item.source_line)
+            if key in used or item.source_line > len(lines[item.role]):
+                continue
+            source_line = lines[item.role][item.source_line - 1]
+            if len(source_line) >= 12 and item.text not in verified[item.role]:
+                verified[item.role].append(item.text)
+                used.add(key)
         missing = [number for number, bullets in verified.items() if not bullets]
-        if not missing:
+        if not missing and len(used) >= 8:
             break
-        messages.append(("system", f"Include roles {missing}. Copy exact short evidence from each."))
+        messages.append(("system", f"Include roles {missing}. Aim for 9 distinct source lines across all roles."))
 
     experience = []
     for number, (title, body) in history.items():
@@ -95,6 +105,6 @@ def tailor(posting: str, candidate: dict | None = None):
         "target": draft.target,
         "profile": draft.profile,
         "experience": experience,
-        "skills": [skill for skill in draft.skills if skill in skills],
+        "skills": [skill for skill in draft.skills if skill in skills or (not skills and skill in source)],
         "degrees": degrees,
     }
