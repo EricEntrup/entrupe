@@ -12,7 +12,6 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from .agent import get_agent
-from .resume import tailor
 from .sources import document_paths, github_tools
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -65,11 +64,6 @@ def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.post("/api/resume")
-def resume(body: ChatRequest):
-    return tailor(body.message)
-
-
 @app.post("/api/chat")
 def chat(
     request: Request,
@@ -81,7 +75,8 @@ def chat(
         uuid4().hex,
     )
 
-    return {"response": agent.ask(body.message, thread_id)}
+    answer = agent.ask(body.message, thread_id)
+    return answer if isinstance(answer, dict) else {"response": answer}
 
 
 @app.post("/api/reset")

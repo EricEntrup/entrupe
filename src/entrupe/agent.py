@@ -21,6 +21,7 @@ from .tools import (
     KnowledgeTools,
 )
 from .workspace import Workspace
+from .skills.tailor_resume.generate import ROUTING, tailor
 from .sources import document_paths, github_tools
 
 load_dotenv()
@@ -39,7 +40,7 @@ the rules. Merely mentioning Eric does not make a general task relevant."""
 
 
 class ScopeDecision(BaseModel):
-    decision: Literal["allow", "clarify", "decline"]
+    decision: Literal["resume", "allow", "clarify", "decline"]
 
 
 class PortfolioAgent:
@@ -86,9 +87,14 @@ class PortfolioAgent:
             with self.lock:
                 self.last_used[thread_id] = monotonic()
 
-    def ask(self, question: str, thread_id: str) -> str:
+    def ask(self, question: str, thread_id: str) -> str | dict:
         with self._active_thread(thread_id):
             decision = self._classify(question, thread_id)
+            if decision == "resume":
+                checkpoint = self.checkpointer.get({"configurable": {"thread_id": thread_id}})
+                messages = checkpoint["channel_values"].get("messages", []) if checkpoint else []
+                previous = [m.text for m in messages if m.type == "human"][-2:]
+                return {"resume": tailor("\n\n".join([*previous, question]))}
             if decision == "allow":
                 return self._invoke(question, thread_id)
             if decision == "clarify":
@@ -112,7 +118,7 @@ class PortfolioAgent:
                     break
 
         payload = json.dumps({"recent": recent[::-1], "question": question})
-        result = self.scope.invoke([("system", SCOPE_PROMPT), ("user", payload)])
+        result = self.scope.invoke([("system", SCOPE_PROMPT + "\n" + ROUTING), ("user", payload)])
         return result.decision if result else "decline"
 
     def _invoke(self, question: str, thread_id: str) -> str:

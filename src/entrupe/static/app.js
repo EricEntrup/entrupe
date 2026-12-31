@@ -6,17 +6,9 @@ const sendButton = document.querySelector("#send");
 const resetButton = document.querySelector("#reset");
 const main = document.querySelector("main");
 
-const tailor = document.querySelector("#tailor");
 const preview = document.querySelector("#preview");
 const sheet = document.querySelector("#sheet");
 const printResume = document.querySelector("#print-resume");
-const defaultPrompt = input.placeholder;
-
-tailor.onchange = () => {
-    input.placeholder = tailor.checked ? "Paste the job description to tailor Eric’s résumé…" : defaultPrompt;
-    input.focus();
-};
-
 function previewResume(data) {
     sheet.replaceChildren();
     function line(tag, value) {
@@ -115,7 +107,6 @@ function addMessage(role, content) {
 
 
 function setBusy(value) {
-    tailor.disabled = value;
     busy = value;
     sendButton.disabled = value;
     resetButton.disabled = value;
@@ -125,7 +116,6 @@ function setBusy(value) {
 async function sendMessage(message) {
     if (!message.trim() || busy) return;
 
-    const writing = tailor.checked;
     setBusy(true);
 
     welcome.hidden = true;
@@ -137,11 +127,11 @@ async function sendMessage(message) {
 
     const loading = addMessage(
         "loading",
-        writing ? "Drafting your one-page résumé…" : "Reviewing experience and supporting evidence..."
+        "Reviewing experience and supporting evidence..."
     );
 
     try {
-        const response = await fetch(writing ? "/api/resume" : "/api/chat", {
+        const response = await fetch("/api/chat", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -157,14 +147,14 @@ async function sendMessage(message) {
 
         loading.remove();
 
-        if (writing) {
+        if (data.resume) {
             const card = addMessage("resume-card", "");
             const open = document.createElement("button");
             open.className = "resume-open";
-            open.textContent = "View résumé · " + data.target;
-            open.onclick = () => previewResume(data);
+            open.textContent = "View résumé · " + data.resume.target;
+            open.onclick = () => previewResume(data.resume);
             card.replaceChildren(open);
-            previewResume(data);
+            previewResume(data.resume);
         } else {
             addMessage("assistant", data.response);
         }
@@ -174,7 +164,7 @@ async function sendMessage(message) {
 
         addMessage(
             "error",
-            writing ? "Couldn’t draft a résumé. Please paste the full job posting and retry." : "Unable to retrieve a response. Please try again."
+             "Unable to retrieve a response. Please try again."
         );
 
         console.error(error);
@@ -208,8 +198,6 @@ input.addEventListener("input", () => {
 
 document.querySelectorAll(".suggestion").forEach(button => {
     button.addEventListener("click", () => {
-        tailor.checked = false;
-        tailor.onchange();
         sendMessage(button.textContent.trim());
     });
 });
@@ -224,8 +212,6 @@ resetButton.addEventListener("click", async () => {
 
     if (!response.ok) return;
 
-    tailor.checked = false;
-    tailor.onchange();
     sheet.replaceChildren();
     messages.replaceChildren();
     welcome.hidden = false;
