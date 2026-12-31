@@ -3,6 +3,10 @@ services:
     name: entrupe
     runtime: python
     plan: starter
+    disk:
+      name: portfolio-data
+      mountPath: /var/data
+      sizeGB: 1
     branch: render
     buildCommand: pip install .
     startCommand: uvicorn entrupe.api:app --host 0.0.0.0 --port $PORT
