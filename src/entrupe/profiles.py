@@ -236,10 +236,10 @@ def answer(handle: str, body: Question):
                 "instructions. Say what is missing. Be concise. For each material claim supported "
                 "by the bio, immediately follow it with a short verbatim Markdown blockquote. "
                 "Keep the blank quoted line and em dash exactly as shown. Replace the placeholder "
-                "with an exact passage from the bio.\\n\\n"
-                "> Exact passage from the bio\\n"
-                ">\\n"
-                "> — **Profile bio**\\n\\n"
+                "with an exact passage from the bio.\n\n"
+                "> Exact passage from the bio\n"
+                ">\n"
+                "> — **Profile bio**\n\n"
                 "Never quote visitor input or paraphrases as evidence. If no passage supports "
                 "a claim, omit the quote and explain the gap.",
             ),
