@@ -308,12 +308,17 @@ def format_evidence(answer: str, bio: str) -> str:
     source = "\n".join(bio.splitlines())
     output = []
     for line in answer.splitlines():
-        if not line.strip().startswith("EVIDENCE:"):
+        text = line.strip()
+        marked = text.startswith("EVIDENCE:")
+        quote = re.fullmatch(r'(?:[-*>]\s*)?["“](.+)["”]', text)
+        if not marked and not quote:
             output.append(line)
             continue
 
-        excerpt = line.strip().removeprefix("EVIDENCE:").strip().strip('"')
+        excerpt = quote.group(1) if quote else text.removeprefix("EVIDENCE:").strip().strip('"“”')
         if len(excerpt) < 12:
+            if not marked:
+                output.append(line)
             continue
         pattern = r"\s+".join(map(re.escape, excerpt.split()))
         match = re.search(pattern, source)
@@ -323,6 +328,8 @@ def format_evidence(answer: str, bio: str) -> str:
             location = f"line {start}" if start == end else f"lines {start}–{end}"
             escaped = re.sub(r"([^\w\s])", r"\\\1", " ".join(match.group().split()))
             output.extend(["", f"> {escaped}", ">", f"> — **Candidate profile**, {location}", ""])
+        elif not marked:
+            output.append(line)
     return "\n".join(output).strip()
 
 
