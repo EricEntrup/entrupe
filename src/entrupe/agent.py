@@ -136,11 +136,19 @@ class PortfolioAgent:
         return result["messages"][-1].text
 
 
+def openrouter_model(name: str) -> ChatOpenAI:
+    return ChatOpenAI(
+        model=name,
+        api_key=os.environ["OPENROUTER_API_KEY"].strip(),
+        base_url="https://openrouter.ai/api/v1",
+    )
+
+
 @lru_cache
 def get_agent() -> PortfolioAgent:
     workspace = Workspace("/tmp/workspace" if os.getenv("VERCEL") else "workspace")
 
-    model = ChatOpenAI(model=os.getenv("OPENAI_MODEL") or "gpt-4o-mini")
+    model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
 
     tools = KnowledgeTools(
         knowledge_path=os.environ.get("KNOWLEDGE_PATH", workspace.knowledge),
@@ -156,7 +164,7 @@ def get_agent() -> PortfolioAgent:
 
     portfolio = PortfolioAgent(
         model=model,
-        scope_model=ChatOpenAI(model=os.getenv("SCOPE_MODEL") or model.model_name),
+        scope_model=openrouter_model(os.getenv("SCOPE_MODEL") or model.model_name),
         tools=tools,
         instructions=PORTFOLIO.read_text(encoding="utf-8"),
         checkpointer=InMemorySaver(),
