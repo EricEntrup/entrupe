@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environment
+.venv/
+.env
+
+# Development
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Build
+build/
+dist/
+
+# Private professional information
+workspace/sources/
+workspace/knowledge/
+workspace/proposals/
