@@ -168,7 +168,11 @@
   <script>
     const dialog = document.getElementById('create-dialog');
     document.querySelectorAll('[data-create]').forEach(button => {
-      button.addEventListener('click', () => dialog.showModal());
+      button.onclick = async () => {
+        const response = await fetch("/api/accounts/status");
+        if (response.ok) location.assign("/studio");
+        else dialog.showModal();
+      };
     });
   </script>
 </body>

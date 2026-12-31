@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from .agent import get_agent
+from .profiles import router
 from .sources import document_paths, github_tools
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -40,7 +41,11 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=os.getenv("SESSION_SECRET") or secrets.token_hex(32),
     same_site="lax",
+    https_only=bool(os.getenv("RENDER")),
 )
+
+if os.getenv("PORTFOLIO_DB"):
+    app.include_router(router)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
