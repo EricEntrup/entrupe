@@ -78,6 +78,22 @@ function addMessage(role, content) {
             }
         );
 
+        // Markdown can merge a quote and its attribution into one paragraph.
+        element.querySelectorAll("blockquote > p:last-child").forEach(p => {
+            if (p.textContent.trim().startsWith("—")) return;
+            const marker = Array.from(p.childNodes).find(node =>
+                node.nodeType === Node.TEXT_NODE && /\n[ \t]*—[ \t]+/.test(node.textContent)
+            );
+            if (!marker) return;
+            const citation = document.createElement("p");
+            const range = document.createRange();
+            range.setStart(marker, marker.textContent.search(/\n[ \t]*—[ \t]+/) + 1);
+            range.setEnd(p, p.childNodes.length);
+            citation.append(range.extractContents());
+            if (p.lastChild?.nodeName === "BR") p.lastChild.remove();
+            p.after(citation);
+        });
+
         element.querySelectorAll("blockquote > p:last-child").forEach(paragraph => {
             if (paragraph.textContent.trim().startsWith("—")) {
                 paragraph.classList.add("citation");
