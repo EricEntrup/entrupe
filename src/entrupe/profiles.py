@@ -294,7 +294,10 @@ def answer(handle: str, body: Question, request: Request):
     result = agent.ask(body.message, f"{handle}:{session}")
     if isinstance(result, dict):
         return result
-    result = format_evidence(result, agent.candidate["bio"])
+    bio = agent.candidate["bio"]
+    result = format_evidence(result, bio)
+    if "> — **" not in result:
+        result = add_matching_passage(result, body.message, bio)
     return {"response": result}
 
 
@@ -304,6 +307,36 @@ def reset_profile(handle: str, request: Request):
     if session := request.session.get("thread_id"):
         portfolio_agent(candidate).reset(f"{handle}:{session}")
     return {"status": "ok"}
+
+
+def add_matching_passage(answer: str, question: str, bio: str) -> str:
+    """Recover a closely matching line without sending data to another service."""
+    def keywords(text):
+        words = re.findall(r"[a-z]{4,}", text.lower())
+        return {re.sub(r"(ing|ed|s)$", "", word) for word in words
+                if word not in {"what", "does", "experience", "with", "have", "that",
+                                "this", "from", "about", "their", "which", "would"}}
+
+    if len(answer) < 120 or answer.rstrip().endswith("?"):
+        return answer
+    topic = keywords(question)
+    claims = keywords(answer)
+    best = 0
+    selected = None
+    for number, line in enumerate(bio.splitlines(), 1):
+        if line.startswith("#") or not 30 <= len(line) <= 600:
+            continue
+        words = keywords(line)
+        shared = words & claims
+        if len(shared) < 4 or not shared & topic or len(shared) < len(words) * 0.4:
+            continue
+        score = len(shared) + 3 * len(shared & topic)
+        if score > best:
+            selected = number
+            best = score
+    if selected:
+        return answer + "\n\n" + format_evidence(f"[SOURCE {selected}]", bio)
+    return answer
 
 
 def format_evidence(answer: str, bio: str) -> str:
