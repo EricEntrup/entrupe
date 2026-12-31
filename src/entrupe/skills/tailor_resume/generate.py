@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from pathlib import Path
@@ -17,7 +18,7 @@ class Highlight(BaseModel):
 class Draft(BaseModel):
     target: str = Field(min_length=2, max_length=80)
     profile: str = Field(min_length=1, max_length=380)
-    highlights: list[Highlight] = Field(min_length=1, max_length=6)
+    highlights: list[Highlight] = Field(min_length=1, max_length=11)
     skills: list[str] = Field(max_length=12)
 
 
@@ -58,19 +59,35 @@ def tailor(posting: str, candidate: dict | None = None):
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     writer = model.with_structured_output(Draft, method="function_calling")
-    draft = writer.invoke([("system", prompt), ("human", source), ("human", posting)])
-    if not draft:
-        raise HTTPException(422, "Paste a job description with responsibilities and requirements.")
+    history = dict(list(jobs.items())[:3])
+    material = json.dumps({"positions": history, "skills": sorted(skills)}, ensure_ascii=False)
+    messages = [("system", prompt), ("human", material), ("human", posting)]
+    verified = {number: [] for number in history}
+    for attempt in range(2):
+        draft = writer.invoke(messages)
+        if not draft:
+            raise HTTPException(422, "Paste a job description with responsibilities and requirements.")
+        for item in draft.highlights:
+            if item.role not in history:
+                continue
+            body = history[item.role][1]
+            evidence = " ".join(item.evidence.split())
+            if len(evidence) >= 12 and evidence in " ".join(body.split()):
+                if item.text not in verified[item.role]:
+                    verified[item.role].append(item.text)
+        missing = [number for number, bullets in verified.items() if not bullets]
+        if not missing:
+            break
+        messages.append(("system", f"Include roles {missing}. Copy exact short evidence from each."))
 
     experience = []
-    for number, (title, body) in jobs.items():
-        bullets = [
-            item.text for item in draft.highlights
-            if item.role == number and len(item.evidence.strip()) >= 12
-            and " ".join(item.evidence.split()) in " ".join(body.split())
-        ]
+    for number, (title, body) in history.items():
+        bullets = verified[number]
+        if not bullets:
+            bullets = [line.strip()[2:] for line in body.splitlines()
+                       if line.strip().startswith("- ") and len(line) > 20][:1]
         if bullets:
-            experience.append({"title": title, "bullets": bullets})
+            experience.append({"title": title, "bullets": bullets[:10]})
     if not experience:
         raise HTTPException(422, "No experience could be verified for this role. Try a fuller posting.")
     return {
