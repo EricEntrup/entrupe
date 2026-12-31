@@ -10,7 +10,7 @@ class GitHubService:
         token: str,
         exclude: tuple[str, ...] = (),
     ):
-        client = Github(auth=Auth.Token(token=token))
+        client = Github(auth=Auth.Token(token=token), timeout=5, retry=0)
         self.client = client
         self.excluded = frozenset(exclude)
         self.repositories = {

@@ -2,6 +2,7 @@ import asyncio
 import os
 import secrets
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -11,7 +12,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from .agent import PortfolioAgent, get_agent
+from .sources import document_paths, github_tools
+
+
+@lru_cache
+def get_agent():
+    from .agent import get_agent as factory
+
+    return factory()
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -41,7 +49,7 @@ app.add_middleware(
     same_site="lax",
 )
 
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
 
 
 class ChatRequest(BaseModel):
@@ -62,7 +70,7 @@ def index():
 def chat(
     request: Request,
     body: ChatRequest,
-    agent: PortfolioAgent = Depends(get_agent),
+    agent=Depends(get_agent),
 ):
     thread_id = request.session.setdefault(
         "thread_id",
@@ -73,7 +81,7 @@ def chat(
 
 
 @app.post("/api/reset")
-def reset(request: Request, agent: PortfolioAgent = Depends(get_agent)):
+def reset(request: Request, agent=Depends(get_agent)):
     if thread_id := request.session.get("thread_id"):
         agent.reset(thread_id)
     request.session["thread_id"] = uuid4().hex
@@ -82,13 +90,10 @@ def reset(request: Request, agent: PortfolioAgent = Depends(get_agent)):
 
 
 @app.get("/api/sources")
-def sources(agent: PortfolioAgent = Depends(get_agent)):
-    status = agent.sources.copy()
-    for name in ("resume", "linkedin"):
-        path = os.getenv(f"{name.upper()}_PATH")
-        if path:
-            try:
-                status[name] = bool(Path(path).read_text(encoding="utf-8").strip())
-            except (OSError, UnicodeError):
-                status[name] = False
-    return status
+def sources():
+    return {name: True for name in document_paths()}
+
+
+@app.get("/api/github")
+def github_status():
+    return {"github": github_tools() is not None}

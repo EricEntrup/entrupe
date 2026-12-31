@@ -18,10 +18,10 @@ from pydantic import BaseModel
 
 from .tools import (
     DocumentTools,
-    GitHubTools,
     KnowledgeTools,
 )
 from .workspace import Workspace
+from .sources import document_paths, github_tools
 
 load_dotenv()
 
@@ -147,28 +147,18 @@ def get_agent() -> PortfolioAgent:
         proposals=workspace.proposals,
     ).as_tools()
 
-    sources = {}
-    resume = os.getenv("RESUME_PATH") or str(
-        Path(__file__).resolve().parents[2] / "data/default-resume.md"
-    )
-    if Path(resume).is_file():
-        sources["resume"] = True
-        tools += DocumentTools(resume, "resume").as_tools()
+    for name, path in document_paths().items():
+        tools += DocumentTools(str(path), name).as_tools()
 
-    if token := os.getenv("GITHUB_TOKEN"):
-        github = GitHubTools(token=token)
+    github = github_tools()
+    if github:
         tools += github.as_tools()
-        sources["github"] = bool(github.github.list_repositories())
-
-    if linkedin := os.getenv("LINKEDIN_PATH"):
-        tools += DocumentTools(linkedin, "linkedin").as_tools()
 
     portfolio = PortfolioAgent(
         model=model,
-        scope_model=ChatOpenAI(model=os.getenv("SCOPE_MODEL") or "gpt-4o-mini"),
+        scope_model=ChatOpenAI(model=os.getenv("SCOPE_MODEL") or model.model_name),
         tools=tools,
         instructions=PORTFOLIO.read_text(encoding="utf-8"),
         checkpointer=InMemorySaver(),
     )
-    portfolio.sources = sources
     return portfolio
