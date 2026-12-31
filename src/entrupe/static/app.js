@@ -267,9 +267,12 @@ function renderProfile(profile, demo = false) {
         const documentIcon = links.querySelector('[data-source="resume"] svg').cloneNode(true);
         links.replaceChildren();
         if (profile.bio?.trim()) {
-            const badge = document.createElement("span");
-            badge.append(documentIcon, "Profile bio");
-            links.append(badge);
+            const resume = document.createElement("a");
+            resume.href = "data:text/plain;charset=utf-8," + encodeURIComponent(profile.bio);
+            resume.download = name.trim().replace(/\s+/g, "-") + "-resume.txt";
+            resume.title = "Download résumé (.txt)";
+            resume.append(documentIcon, "Résumé");
+            links.append(resume);
         }
         for (const [field, label, prefix] of [
             ["github", "GitHub", "https://github.com/"],
@@ -288,14 +291,6 @@ function renderProfile(profile, demo = false) {
             links.append(link);
         }
         links.hidden = !links.childElementCount;
-        const details = document.createElement("details");
-        details.className = "experience";
-        const summary = document.createElement("summary");
-        summary.textContent = "Experience and projects";
-        const bio = document.createElement("div");
-        bio.textContent = profile.bio;
-        details.append(summary, bio);
-        document.querySelector("#sources").after(details);
     }
     const prompts = demo ? ["What is Eric's professional background?","Show me his most interesting AI projects.","How does Eric approach software architecture?","What experience does Eric have leading teams?"] : [
         "What is " + first + "’s professional background?",
