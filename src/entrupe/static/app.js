@@ -245,9 +245,16 @@ function renderProfile(profile, demo = false) {
     } else {
         input.maxLength = 1500;
         input.placeholder = "Ask about " + first + "’s experience…";
-        const links = document.createElement("nav");
-        links.className = "profile-links";
-        links.setAttribute("aria-label", "Professional links");
+        const links = document.querySelector("#sources");
+        links.setAttribute("aria-label", "Portfolio bio and external links");
+        const icons = links.cloneNode(true);
+        const documentIcon = links.querySelector('[data-source="resume"] svg').cloneNode(true);
+        links.replaceChildren();
+        if (profile.bio?.trim()) {
+            const badge = document.createElement("span");
+            badge.append(documentIcon, "Profile bio");
+            links.append(badge);
+        }
         for (const [field, label, prefix] of [
             ["github", "GitHub", "https://github.com/"],
             ["linkedin", "LinkedIn", "https://www.linkedin.com/in/"]
@@ -256,13 +263,15 @@ function renderProfile(profile, demo = false) {
                 .replace("https://linkedin.com/in/", prefix).replace(prefix, "");
             if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(slug)) continue;
             const link = document.createElement("a");
-            link.textContent = label + " ↗";
+            const icon = icons.querySelector('[data-source="' + field + '"] svg').cloneNode(true);
+            link.append(icon, label + " ↗");
+            link.title = "External profile link";
             link.href = prefix + slug;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             links.append(link);
         }
-        if (links.childElementCount) document.querySelector(".description").after(links);
+        links.hidden = !links.childElementCount;
         const details = document.createElement("details");
         details.className = "experience";
         const summary = document.createElement("summary");
