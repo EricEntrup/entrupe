@@ -1,0 +1,197 @@
+import hashlib
+import hmac
+import json
+from time import time
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+from starlette.middleware.sessions import SessionMiddleware
+
+from entrupe import billing, profiles, usage
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("PORTFOLIO_DB", str(tmp_path / "plans.db"))
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_mock")
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_mock")
+    monkeypatch.setenv("STRIPE_TEST_EMAILS", "demo@example.org")
+    app = FastAPI()
+    app.add_middleware(SessionMiddleware, secret_key="test-only")
+    app.include_router(profiles.router)
+    c = TestClient(app)
+    with profiles.database() as db:
+        salt = b"example"
+        db.execute(
+            "INSERT INTO portfolios(handle,salt,digest,name) VALUES(?,?,?,?)",
+            ("demo", salt, profiles.password_hash("testing-only-123", salt), "Demo"),
+        )
+        db.execute(
+            "INSERT INTO emails(handle,address) VALUES('demo','demo@example.org')"
+        )
+    assert c.post(
+        "/api/accounts/login",
+        json={"email": "demo@example.org", "password": "testing-only-123"},
+    ).is_success
+    return c
+
+
+def post_event(client, kind, obj, valid=True):
+    event = {
+        "type": kind,
+        "id": uuid4().hex,
+        "livemode": False,
+        "data": {"object": obj},
+    }
+    body = json.dumps(event).encode()
+    stamp = str(int(time()))
+    sig = hmac.new(
+        b"whsec_mock", stamp.encode() + b"." + body, hashlib.sha256
+    ).hexdigest()
+    headers = {
+        "stripe-signature": "t=" + stamp + ",v1=" + (sig if valid else "invalid")
+    }
+    return client.post("/api/billing/webhook", content=body, headers=headers)
+
+
+def purchase(client, monkeypatch, sku):
+    sub = {
+        "id": "sub_test",
+        "customer": "cus_test",
+        "status": "active",
+        "current_period_end": int(time()) + 600,
+    }
+    session = {
+        "customer": "cus_test",
+        "payment_status": "paid",
+        "currency": "usd",
+        "id": "cs_mock",
+        "payment_intent": "pi_test",
+    }
+    if sku == "pro":
+        session["subscription"] = sub["id"]
+
+    def fake(path, fields=None, key=None):
+        if path == "customers":
+            return {"id": "cus_test"}
+        if path.startswith("checkout/sessions/"):
+            return {"status": "complete"}
+        if path.startswith("subscriptions/"):
+            return sub
+        assert path == "checkout/sessions"
+        session.update(
+            client_reference_id=fields["client_reference_id"],
+            amount_total=fields["line_items[0][price_data][unit_amount]"],
+        )
+        return {"id": session["id"], "url": "https://checkout.stripe.com/test"}
+
+    monkeypatch.setattr(billing, "stripe", fake)
+    assert client.post("/api/billing/checkout/" + sku).is_success
+    assert client.post("/api/billing/checkout/" + sku).status_code == 409
+    assert (
+        post_event(client, "checkout.session.completed", session, False).status_code
+        == 400
+    )
+    assert not client.get("/api/billing").json()["pro"]
+    for _ in range(2):
+        assert post_event(client, "checkout.session.completed", session).is_success
+    return sub
+
+
+def test_free(client, monkeypatch):
+    assert client.get("/pricing").is_success
+    assert client.get("/api/billing/report").status_code == 403
+    monkeypatch.delenv("STRIPE_TEST_EMAILS")
+    assert client.post("/api/billing/checkout/pack").status_code == 403
+    assert client.put("/api/billing/brand", json={"label": "X"}).status_code == 402
+    with pytest.raises(HTTPException):
+        with usage.track("demo", "private"):
+            pass
+    with usage.track("demo", "public", "thread1"):
+        with usage.public_resume():
+            pass
+    with usage.track("demo", "resume"):
+        pass
+    with pytest.raises(HTTPException):
+        with usage.track("demo", "resume"):
+            pass
+    assert client.get("/api/billing").json()["usage"] == {
+        "public": 1,
+        "resume": 1,
+        "visitor_resume": 1,
+    }
+    assert client.post(
+        "/api/account/username",
+        json={"password": "testing-only-123", "username": "other"},
+    ).is_success
+    assert client.get("/api/billing").json()["usage"]["resume"] == 1
+    client.post("/api/logout")
+    assert client.get("/api/billing").status_code == 401
+
+
+def test_pack(client, monkeypatch):
+    purchase(client, monkeypatch, "pack")
+    with usage.track("demo", "resume"):
+        pass
+    with pytest.raises(RuntimeError):
+        with usage.track("demo", "resume"):
+            raise RuntimeError()
+    assert client.get("/api/billing").json()["credits"] == 3
+    with usage.track("demo", "resume"):
+        pass
+    assert client.get("/api/billing").json()["credits"] == 2
+    assert post_event(
+        client, "charge.refunded", dict(payment_intent="pi_test", refunded=True)
+    ).is_success
+    assert client.get("/api/billing").json()["credits"] == 0
+
+
+def test_pro(client, monkeypatch):
+    sub = purchase(client, monkeypatch, "pro")
+    assert client.get("/api/billing").json()["pro"]
+    assert client.put("/api/billing/brand", json={"label": "Demo"}).is_success
+    assert (
+        client.post(
+            "/api/account/delete",
+            json={"password": "testing-only-123", "confirmation": "demo"},
+        ).status_code
+        == 409
+    )
+    sub.update(status="canceled")
+    assert post_event(client, "customer.subscription.deleted", sub).is_success
+    assert not client.get("/api/billing").json()["pro"]
+
+
+def test_founding(client, monkeypatch):
+    purchase(client, monkeypatch, "founding")
+    result = client.get("/api/billing").json()
+    assert result["founding"] and result["seats"] == 99
+    with profiles.database() as db:
+        for _ in range(99):
+            db.execute(
+                "INSERT INTO orders(id,sku,status,mode) VALUES(?,'founding','paid','test')",
+                (uuid4().hex,),
+            )
+        assert billing.remaining(db) == 0
+
+
+def test_meter_and_report(client, monkeypatch):
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
+    monkeypatch.setenv("BILLING_REPORT_EMAIL", "demo@example.org")
+    with usage.track("demo", "knowledge"):
+        for info in [{"cost": 0.001}, {}]:
+            result = LLMResult(
+                generations=[[ChatGeneration(message=AIMessage(content=""))]],
+                llm_output={
+                    "model_name": "example",
+                    "token_usage": {"prompt_tokens": 2, "completion_tokens": 3, **info},
+                },
+            )
+            usage.Meter().on_llm_end(result)
+    row = client.get("/api/billing/report").json()["usage"][0]
+    assert (row["activities"], row["input_tokens"], row["output_tokens"]) == (1, 4, 6)
+    assert row["reported_usd"] == 0.001 and row["unpriced_calls"] == 1

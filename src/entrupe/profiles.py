@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
 
-from . import studio, oauth
+from . import studio, oauth, usage, billing, career
 from .agent import published_agent
 from .sources import document_paths
 
@@ -58,6 +58,7 @@ def database():
                 handle TEXT, purpose TEXT, address TEXT, digest BLOB UNIQUE, expires INTEGER,
                 PRIMARY KEY(handle,purpose))""")
             oauth.schema(db)
+            usage.schema(db)
             yield db
     finally:
         db.close()
@@ -218,6 +219,7 @@ def register(body: LinkRequest, request: Request):
                           VALUES(?,?,?,?,?)""", (handle,salt,hashed,token,time()+604800))
         except sqlite3.IntegrityError:
             raise HTTPException(409, "This email is already registered. Sign in instead.") from None
+        usage.member(db,handle,request.session.get("ref"))
         request.session.update(owner=handle, token=token)
         return profile(owner(request, db))
 
@@ -442,7 +444,16 @@ def change_account(operation: str, body: AccountEdit, request: Request):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         owner(request, db)
-        tables = ["privacy", "recovery", "emails", "mail_links", "identities"]
+        plan = db.execute("SELECT * FROM members WHERE handle=?", (handle,)).fetchone()
+        if operation=="delete" and body.confirmation==handle and plan:
+            if plan["subscription"] or db.execute(
+                    "SELECT 1 FROM orders WHERE member=? AND status='open' AND (expires>? OR checkout IS NOT NULL)",
+                    (plan["id"],time())).fetchone():
+                raise HTTPException(409,"Finish checkout or end your subscription before deleting this account.")
+            db.execute("DELETE FROM model_calls WHERE activity IN (SELECT id FROM usage_log WHERE member=?)",(plan["id"],))
+            db.execute("DELETE FROM usage_log WHERE member=?", (plan["id"],))
+            db.execute("UPDATE members SET referrer=NULL WHERE referrer=?",(plan["id"],))
+        tables = ["members","privacy", "recovery", "emails", "mail_links", "identities"]
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_notes'").fetchone():
             tables.append("studio_notes")
         if operation == "delete" and body.confirmation == handle:
@@ -520,6 +531,11 @@ def published(handle):
         if not row:
             raise HTTPException(404, "Portfolio unavailable.")
         data = profile(row)
+        plan = usage.member(db,handle)
+        if usage.paid(plan):
+            data["brand"] = plan["brand"]
+        else:
+            data["referral"] = plan["id"]
         options = preferences(db, handle)
         if not options["links"]:
             data["github"] = data["linkedin"] = ""
@@ -574,7 +590,8 @@ def answer(handle: str, body: Question, request: Request):
         charge_question(handle)
     agent = portfolio_agent(candidate)
     session = request.session.setdefault("thread_id", uuid4().hex)
-    result = agent.ask(body.message, f"{handle}:{session}")
+    with usage.track(handle,"public",session):
+        result = agent.ask(body.message, f"{handle}:{session}")
     if isinstance(result, dict):
         return result
     bio = agent.candidate["bio"]
@@ -668,5 +685,7 @@ def format_evidence(answer: str, bio: str) -> str:
 
 
 oauth.install(router, database, normalize_email, password_hash, throttle)
+billing.install(router,database,owner)
+career.install(router,database,owner)
 studio.install(router, database, owner)
 router.include_router(public_router)

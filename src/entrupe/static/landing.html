@@ -95,7 +95,8 @@
     }
     @media (max-width:365px) { .nav-links { gap: 8px; } .nav-links .button { padding-inline: 9px; } }
       @media(max-width:560px){.nav-links .examples{display:none}.nav-links{white-space:nowrap;gap:9px}.nav .brand{font-size:22px}}
-  </style>
+  @media(max-width:460px){.nav-links .button{display:none}}
+</style>
 </head>
 <body>
   <header class="shell nav">
@@ -103,13 +104,14 @@
     <nav class="nav-links" aria-label="Main navigation">
       <a href="#how-it-works" class="how-link">How it works</a>
       <a href="/eric" class="examples">Examples</a>
+      <a href="/pricing">Pricing</a>
       <a id="account-link" href="/studio?mode=login">Sign in</a>
       <button class="button small" type="button" data-create>Get started</button>
     </nav>
   </header>
   <main class="shell">
     <section class="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">A new way to share your experience</p>
+      <p class="eyebrow">A professional AI that grows with your career</p>
       <h1 id="hero-title">Your experience.<br>Beyond the résumé.</h1>
       <p class="lead">Turn your professional experience, projects, and accomplishments into an interactive AI portfolio that people can actually have a conversation with.</p>
       <div class="actions">

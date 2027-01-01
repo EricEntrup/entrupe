@@ -137,6 +137,8 @@ def install(router, database, normalize_email, password_hash, throttle):
                 if not db.execute("UPDATE portfolios SET session=?,expires=? WHERE handle=?",
                                   (token,time()+604800,handle)).rowcount:
                     raise ValueError
+                from . import usage
+                usage.member(db,handle,request.session.get("ref"))
             request.session.clear()
             request.session.update(owner=handle,token=token)
             return redirect_to("/studio?mode=account" if flow[4] else "/studio")

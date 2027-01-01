@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plans & pricing · Entrupe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fcfdfc;color:#182320;font:16px/1.55 system-ui,sans-serif}
+main,header{width:min(1100px,92%);margin:auto}header,.offer{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+header{padding:24px 0}a{color:inherit;text-decoration:none;font-weight:550}header a:first-child{font-size:26px;font-weight:730;letter-spacing:-.06em}
+span,li::marker,.link{color:#08796e}h1{font-size:clamp(34px,5vw,59px);letter-spacing:-.055em;line-height:1.09;margin:50px auto 14px;text-align:center;max-width:800px}
+p{color:#52615c;margin:6px 0}main>p{text-align:center;margin:0 auto 36px;max-width:625px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article,.offer{border:1px solid #dce5e1;border-radius:20px;padding:26px;background:white}
+article{display:flex;flex-direction:column}h2{margin:0;font-size:21px;letter-spacing:-.03em}
+strong{font-size:40px;letter-spacing:-.05em}small{font-size:14px;font-weight:500;color:#52615c}
+ul{padding:0;margin:20px 0 26px;list-style:none;flex:1}li{padding:5px 0;font-size:15px}
+li::before{content:"✓";margin-right:10px;color:#08796e}article:nth-child(2){background:#f1faf7;border-color:#309889}
+.cta{display:block;padding:12px 16px;border-radius:12px;background:#142520;color:white;text-align:center;font-size:15px}
+.cta:hover{background:#07584f}article:nth-child(2) .cta{background:#08796e}
+.offer{margin:16px 0}.offer p{font-size:15px}.note{font-size:14px;text-align:left;margin:22px 0 55px;max-width:none}
+@media(max-width:820px){.grid{grid-template-columns:1fr}main,header{max-width:540px}h1{margin-top:24px}.offer a{width:100%}}
+</style></head><body>
+<header><a href="/">entrupe<span>.</span></a><a href="/studio?mode=plan">My plan ↗</a></header>
+<main><h1>A professional AI that grows with your career<span>.</span></h1>
+<p>Share your work for free. Use private career tools to capture a new accomplishment or prepare for your next role.</p>
+<div class="grid">
+<article><h2>Free</h2><div><strong>$0</strong> <small>/ month</small></div><p>Share your experience</p>
+<ul><li>Public AI portfolio with Entrupe branding</li><li>Résumé upload and private knowledge profile</li><li>50 public questions per month</li><li>5 knowledge drafts per month</li><li>1 private tailored résumé per month</li></ul><a class="cta" href="/studio?mode=signup">Start free</a></article>
+<article><h2>Pro</h2><div><strong>$15</strong> <small>/ month</small></div><p>Build your career record</p>
+<ul><li>Everything in Free</li><li>500 public questions and 30 knowledge drafts per month</li><li>30 private tailored résumés</li><li>100 coaching or job-fit requests</li><li>50 AI interview turns</li><li>Portfolio analytics and custom footer branding</li></ul><a class="cta" href="/studio?mode=plan">Explore Pro</a></article>
+<article><h2>Teams</h2><div><strong>$99+</strong> <small>/ month · proposed</small></div><p>For organizations</p>
+<ul><li>Multiple professional profiles</li><li>Organization dashboard</li><li>Opt-in talent discovery</li><li>Skills inventory</li><li>Organization branding</li></ul><p>Planned for a future release</p></article>
+</div>
+<div class="offer"><div><h2>Founding member · $99</h2><p>One year of Pro for the first 100 members. No automatic renewal.</p></div><a class="link" href="/studio?mode=plan">Check availability ↗</a></div>
+<div class="offer"><div><h2>Résumé pack · $9.99</h2><p>Three extra private résumés. No subscription or expiration.</p></div><a class="link" href="/studio?mode=plan">View pack ↗</a></div>
+<p class="note" id="terms">Included usage resets on the first day of each month (UTC). Pro renews monthly until canceled. See My plan for checkout availability.</p>
+</main><script>fetch('/api/plans').then(r=>r.json()).then(d=>{
+if(!d.live) document.getElementById('terms').prepend('Paid plans are in preview. Public checkout is not open yet. ');
+if(!d.seats)document.querySelector('.offer a').textContent='Currently full';
+}).catch(()=>{});</script></body></html>

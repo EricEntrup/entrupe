@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .agent import openrouter_model
+from . import usage
 
 
 class FollowUp(BaseModel):
@@ -162,4 +163,5 @@ def install(router, database, owner):
                          ON CONFLICT(bucket) DO UPDATE SET count=count+1""", (key, now + 3600))
             if db.execute("SELECT count FROM attempts WHERE bucket=?", (key,)).fetchone()[0] > 6:
                 raise HTTPException(429, "Six drafts per hour. Continue editing your saved draft.")
-        return organize(notes.source)
+        with usage.track(handle,"knowledge",request=request):
+            return organize(notes.source)

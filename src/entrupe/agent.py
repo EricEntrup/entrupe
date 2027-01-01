@@ -21,6 +21,7 @@ from .tools import (
     KnowledgeTools,
 )
 from .workspace import Workspace
+from . import usage
 from .skills.tailor_resume.generate import ROUTING, tailor
 from .sources import document_paths, github_tools
 
@@ -96,7 +97,8 @@ class PortfolioAgent:
                 messages = checkpoint["channel_values"].get("messages", []) if checkpoint else []
                 previous = [m.text for m in messages if m.type == "human"][-2:]
                 posting = "\n\n".join([*previous, question])
-                return {"resume": tailor(posting, self.candidate) if self.candidate else tailor(posting)}
+                with usage.public_resume():
+                    return {"resume": tailor(posting, self.candidate) if self.candidate else tailor(posting)}
             if decision == "allow":
                 return self._invoke(question, thread_id)
             if decision == "clarify":
@@ -151,6 +153,7 @@ class PortfolioAgent:
 def openrouter_model(name: str) -> ChatOpenAI:
     return ChatOpenAI(
         model=name,
+        callbacks=[usage.Meter()],
         api_key=os.environ["OPENROUTER_API_KEY"].strip(),
         base_url="https://openrouter.ai/api/v1",
     )

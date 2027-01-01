@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
 from .agent import get_agent
+from . import usage
 from .profiles import FEATURED, portfolio_page, public_router, router
 from .sources import document_paths, github_tools
 
@@ -88,7 +89,8 @@ def chat(
         uuid4().hex,
     )
 
-    answer = agent.ask(body.message, thread_id)
+    with usage.track("eric","public",thread_id):
+        answer = agent.ask(body.message, thread_id)
     return answer if isinstance(answer, dict) else {"response": answer}
 
 

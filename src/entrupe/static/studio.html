@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
 <link rel="stylesheet" href="/static/studio.css?v=knowledge1">
-<script defer src="/static/studio.js?v=social7"></script>
+<script defer src="/static/resume-view.js?v=1"></script>
+<script defer src="/static/studio.js?v=plans1"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -83,6 +84,80 @@ body:has(dialog[open]) {overflow:hidden}
 #providers div::before,#providers div::after {content:"";flex:1;border-top:1px solid #e1e6e4}
 #account:not([data-mode=login]):not([data-mode=signup]) #providers {display:none}
 #connected {margin-top:20px}
+#preview {
+    border: 0;
+    padding: 0;
+    background: #f5f7f7;
+    max-width: 96vw;
+    max-height: 94dvh;
+    border-radius: 12px;
+}
+
+#preview::backdrop { background: rgb(0 0 0 / 45%); }
+#preview .actions { display: flex; justify-content: space-between; padding: 12px; }
+#preview .actions button {
+    background: #08786f;
+    color: white;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 8px;
+}
+#close-preview { background: #333; }
+#review { margin: 0 12px 12px; font-size: 13px; }
+#sheet {
+    width: 8.5in;
+    height: 11in;
+    box-sizing: border-box;
+    padding: .48in .55in;
+    background: white;
+    color: #171717;
+    font: 11pt/1.4 Arial, sans-serif;
+    overflow-wrap: anywhere;
+}
+#sheet small { letter-spacing: .09em; text-transform: uppercase; color: #08786f; }
+#sheet h1 { text-align: left; font-size: 2.6em; margin: .1em 0; }
+#sheet div { font-size: 1.25em; font-weight: 600; }
+#sheet a { color: #08786f; font-size: .95em; }
+#sheet h2 {
+    margin: 1em 0 .45em;
+    font-size: 1.18em;
+    color: #08786f;
+    border-bottom: 1px solid #badbd6;
+    padding-bottom: .2em;
+}
+#sheet h3 { font-size: 1.04em; margin: .7em 0 .2em; }
+#sheet p { margin: .25em 0; }
+@page { size: letter; margin: 0; }
+@media print {
+    body:has(#preview[open]) { display: block; margin: 0; height: auto; }
+    body:has(#preview[open]) > :not(#preview), #preview .actions, #review { display: none; }
+    #preview[open] {
+        position: static;
+        max-width: none;
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+    }
+    #preview::backdrop { background: transparent; }
+}
+
+
+#offers {display:grid;gap:8px;margin:16px 0}
+#offers button:first-child {background:#08796e;color:white}
+#meters progress {display:block;width:100%;accent-color:#08796e;height:10px}
+#level {font-size:23px;letter-spacing:-.04em}
+#task-result {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+#preferences #billing-error {color:#983628}
+#referral {font-size:14px}
+#sheet header {padding:1em;display:grid}
+#sheet header a {letter-spacing:normal}
+#preferences .side {align-self:stretch}
+#preferences #offers button {white-space:normal}
+#preferences .content {min-width:0}
+#preferences #level {display:block;margin:12px 0 0}
+@media(min-width:681px){#preferences .side {position:sticky;top:0;align-self:start;height:100%}}
+@media(max-width:680px){#preferences nav button {padding:6px 2px} #tabs button:last-child{grid-column:1/-1}}
+@media(max-width:410px){#preferences nav svg{display:none}}
 </style>
 </head>
 <body>
@@ -98,6 +173,7 @@ body:has(dialog[open]) {overflow:hidden}
 <button data-pane="Account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>Account</button>
 <button data-pane="Privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Privacy</button>
 <button data-pane="Security"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6ZM8 12l3 3 5-6"/></svg>Security</button>
+<button data-pane="Connections"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 15l6-6M8 9l-3 3a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg>Connections</button><button data-pane="Plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3ZM3 10h18M7 15h3"/></svg>My plan</button><button data-pane="Usage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V4M19 19v-6"/></svg>Usage</button>
 </nav></div>
 <button id="close-settings" aria-label="Close settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
 <div class="content">
@@ -121,13 +197,24 @@ body:has(dialog[open]) {overflow:hidden}
 <div id="Security" hidden><h2>Security</h2>
 <div class="row"><div>Password<p>Use a unique password with at least 12 characters.</p></div><button data-edit="password">Change password</button></div>
 <div class="row"><div>Account email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
-<p id="mail-help"></p>
-<div id="connected" hidden><h2>Sign-in methods</h2>
+<p id="mail-help"></p></div>
+<div id="Connections" hidden><h2>Connections</h2><p id="connect-hint">Verify an account email under Security to connect a sign-in method.</p>
+<div id="connected" hidden>
 <p id="connected-list"></p>
 <p>Use the same verified email to connect another sign-in method. If you joined with Google or GitHub, set a password before making changes that require one.</p>
 <div id="connect-options"></div>
 <button id="set-password">Email a password setup link</button>
 </div></div>
+<div id="Plan" hidden><h2>My plan</h2>
+<strong id="level">Loading…</strong><p id="price"></p>
+<div class="row"><div>Monthly usage<p id="credit"></p></div><button id="see-usage">Usage</button></div>
+<a href="/pricing">Compare plans ↗</a>
+<p>Pro · $15/month for more AI usage, project interviews, job-fit analysis, analytics and branding. A pack of three résumés costs $9.99.</p><p id="availability"></p><p id="founders"></p><div id="offers"></div>
+<p role="status" id="billing-error"></p><div id="receipts"></div>
+<form id="brand-form" hidden><label>Custom portfolio footer<input id="brand-input" maxlength="50" placeholder="Leave blank for Entrupe branding"></label><button>Save branding</button></form>
+<label>Share Entrupe<input id="referral" readonly onclick="this.select()"></label><p id="ref-count"></p></div>
+<div id="Usage" hidden><h2>Usage</h2><p>Resets on the first of each month (UTC). Each AI answer counts once.</p>
+<div id="meters"></div><p id="stats"></p><button id="see-plan">My plan</button></div>
 <output id="settings-message" role="status"></output>
 </div>
 <dialog aria-labelledby="mail-title"><h2 id="mail-title">Account email</h2>
@@ -183,9 +270,17 @@ body:has(dialog[open]) {overflow:hidden}
 <button data-view="source">Sources</button>
 <button data-view="notes">Knowledge</button>
 <button data-view="inbox">Questions <span id="count" hidden></span></button>
-<button data-view="public">Portfolio</button>
+<button data-view="public">Portfolio</button><button data-view="career">Career tools</button>
 </nav>
 <div id="workspace" hidden>
+<div id="career" hidden><h2>Private career tools</h2>
+<p>Use your current Knowledge draft, or your saved portfolio if the draft is empty. Your input goes to OpenRouter. Results stay in this tab until you copy or save them.</p>
+<form id="career-form"><label>Tool <select id="tool-kind">
+<option value="resume">Tailor a résumé</option><option value="interview">Project interview · Pro</option>
+<option value="fit">Job fit analysis · Pro</option><option value="coach">Career coaching · Pro</option></select></label>
+<label>Job posting or career details<textarea id="task-input" minlength="5" maxlength="15000" rows="6" required placeholder="Paste the job description"></textarea></label>
+<div class="actions"><button id="run-task" class="primary">Continue</button><button type="button" id="compare-plan">My plan</button></div></form>
+<p role="status" id="task-info"></p><div id="task-result"></div><button hidden id="append-answer">Copy result to Knowledge draft</button></div>
 <div id="source">
 <h2>Start with your résumé</h2>
 <p>Upload a PDF, Word document (.docx), Markdown or text file up to 5 MB, or paste your experience below.</p>
@@ -230,5 +325,13 @@ body:has(dialog[open]) {overflow:hidden}
 </section>
 <p role="status" id="notice"></p>
 </main>
-</body>
+<dialog id="preview" aria-label="Tailored résumé">
+            <div class="actions">
+                <button id="close-preview">Close</button>
+                <button id="print-resume">Print / Save as PDF</button>
+            </div>
+            <p id="review"></p>
+            <article id="sheet"></article>
+        </dialog>
+        </body>
 </html>
