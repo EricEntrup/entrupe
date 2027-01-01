@@ -37,6 +37,13 @@ function edit(data) {
     });
     show("editor");
     byId("logout").hidden = false;
+    if (byId("settings")) {
+        byId("settings").hidden = false;
+        byId("account-name").textContent = "@" + data.handle;
+        byId("visibility").textContent = data.published ? "Published" : "Private draft";
+        byId("public-link").hidden = !data.published;
+        byId("public-link").href = "/p/" + data.handle;
+    }
     for (const field of ["name", "headline", "bio", "github", "linkedin"]) {
         byId("profile").elements[field].value = data[field];
     }
@@ -62,6 +69,7 @@ byId("dismiss").onclick = () => {
 };
 byId("forgot").onclick = () => {
     action = "recover";
+    byId("account").dataset.mode = action;
     byId("code-field").hidden = false;
     byId("credentials").elements.code.disabled = false;
     byId("heading").textContent = "Reset your password";
@@ -73,6 +81,8 @@ byId("switch").onclick = () => {
     byId("code-field").hidden = true;
     byId("credentials").elements.code.disabled = true;
     action = action !== "login" ? "login" : "signup";
+    byId("account").dataset.mode = action;
+    byId("credentials").elements.password.placeholder = action === "login" ? "Password" : "At least 12 characters";
     byId("heading").textContent = action === "login" ? "Welcome back" : "Create your AI portfolio";
     byId("submit-account").textContent = action === "login" ? "Sign in" : "Create account";
     byId("switch").textContent = action === "login" ? "Create an account" : "Already have an account? Sign in";
@@ -88,13 +98,16 @@ byId("credentials").onsubmit = event => {
             byId("backup").hidden = false;
         }
         if (action === "recover") byId("switch").click();
-        else edit(data);
+        else {
+            edit(data);
+            if (mode === "account") openSettings();
+        }
         event.target.reset();
     });
 };
 byId("logout").onclick = () => run(byId("logout"), async () => {
     await api("logout", "POST");
-    location.reload();
+    location.replace("/studio?mode=login");
 });
 const fields = () => Object.fromEntries(new FormData(byId("profile")));
 function saveProfile(published) {
@@ -235,7 +248,7 @@ async function loadNotes() {
     for (const tab of document.querySelectorAll("#tabs button")) {
         tab.onclick = () => view(tab.dataset.view);
     }
-    view(notes.revision ? "notes" : "source");
+    view(current.published || current.bio ? "public" : notes.revision ? "notes" : "source");
     byId("workspace").oninput = dirty;
     byId("save-notes").onclick = () => task(saveNotes);
     byId("use-current").onclick = () => {
@@ -287,4 +300,21 @@ async function loadNotes() {
         });
     };
 }
-api("me").then(edit).catch(() => show("account"));
+const mode = new URLSearchParams(location.search).get("mode");
+if (mode !== "signup") byId("switch").click();
+
+function openSettings() {
+    show("settings-panel");
+    byId("settings").hidden = true;
+}
+
+if (byId("settings")) byId("settings").onclick = openSettings;
+if (byId("manage-profile")) byId("manage-profile").onclick = () => {
+    show("editor");
+    byId("settings").hidden = false;
+    view("public");
+};
+api("me").then(data => {
+    edit(data);
+    if (mode === "account") openSettings();
+}).catch(() => show("account"));
