@@ -9,16 +9,34 @@ function show(id) {
     byId("notice").textContent = "";
 }
 
-async function api(path, method = "GET", body) {
-    const res = await fetch("/api/" + path, {
+async function studioRequest(url, options) {
+    const read = options.method === "GET";
+    for (let attempt = 0; ; attempt++) {
+        let response;
+        try {
+            response = await fetch(url, options);
+        } catch (err) {
+            if (!(err instanceof TypeError)) throw err;
+        }
+        if (read && attempt < 2 && (!response || [502,503,504].includes(response.status))) {
+            await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
+            continue;
+        }
+        const data = response && await response.json().catch(() => null);
+        if (response?.ok && data !== null) return data;
+        const message = read ? "Studio is temporarily unavailable. Please try again shortly."
+            : "Studio could not confirm the result. Check your account before retrying.";
+        const detail = data?.detail;
+        throw Object.assign(new Error(typeof detail === "string" ? detail :
+            Array.isArray(detail) ? "Check the fields and retry." : message), {status:response?.status});
+    }
+}
+
+function api(path, method = "GET", body) {
+    return studioRequest("/api/" + path, {
         method, headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body), cache: "no-store"
     });
-    const data = await res.json();
-    if (!res.ok) {
-        throw new Error(typeof data.detail === "string" ? data.detail : "Check the fields and retry.");
-    }
-    return data;
 }
 
 function run(button, task) {
@@ -356,11 +374,9 @@ async function loadNotes() {
             return;
         }
         task(async () => {
-            const res = await fetch("/api/studio/extract?filename=" + encodeURIComponent(file.name), {
+            const result = await studioRequest("/api/studio/extract?filename=" + encodeURIComponent(file.name), {
                 method: "POST", body: file, headers: {"Content-Type": "application/octet-stream"}
             });
-            const result = await res.json();
-            if (!res.ok) throw new Error(result.detail);
             raw.value = result.source;
             notes.filename = byId("filename").textContent = file.name;
             dirty();
@@ -580,7 +596,11 @@ else api("me").then(data => {
     if (mode === "account") openSettings();
     if (mode === "plan") goPlan();
     authMessage();
-}).catch(() => { show("account"); authMessage(); });
+}).catch(err => {
+    show("account");
+    if (err.status === 401 || authError) authMessage();
+    else byId("notice").textContent = err.message;
+});
 
 const offers = {pro:"Pro · $15 / month",founding:"Founding member · $99 for one year",pack:"3 résumé credits · $9.99"};
 const metrics = {public:"Public questions",visitor_resume:"Visitor résumé previews",knowledge:"Knowledge drafts",resume:"Private résumés",private:"Coaching and job fit",interview:"Interview turns"};
