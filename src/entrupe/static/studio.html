@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
 <link rel="stylesheet" href="/static/studio.css?v=knowledge1">
-<script defer src="/static/studio.js?v=account5"></script>
+<script defer src="/static/studio.js?v=email6"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -53,7 +53,7 @@ body:has(dialog[open]) {overflow:hidden}
 #preferences button {padding:7px 11px;font-size:13px}
 #initials {display:none}
 }
-#account:is([data-mode=forgot],[data-mode=verify],[data-mode=reset]) :is(p,#forgot) {display:none}
+#account:is([data-mode=forgot],[data-mode=verify],[data-mode=reset],[data-mode=register]) :is(p,#forgot) {display:none}
 #mail-status,#mail-help {overflow-wrap:anywhere}
 #preferences .row>div {min-width:0}
 @media(max-width:680px) {
@@ -97,7 +97,7 @@ body:has(dialog[open]) {overflow:hidden}
 <div class="content">
 <div id="Account">
 <h2>Account</h2>
-<div class="row"><div id="initials"></div><div class="identity"><strong id="display-name"></strong><p id="account-name"></p></div><button data-edit="username">Edit username</button></div>
+<div class="row"><div id="initials"></div><div class="identity"><strong id="display-name"></strong><p id="account-name"></p></div><button data-edit="username">Edit URL</button></div>
 <div class="row"><div>Portfolio<p><b id="visibility"></b> <a id="public-link" hidden target="_blank" rel="noopener">View page ↗</a></p></div><button id="manage-profile">Edit portfolio</button></div>
 <div class="row">Sign out of this device<button id="sign-out">Sign out</button></div>
 <div class="row"><div>Delete account<p>Permanently remove your portfolio and Studio notes.</p></div><button class="danger" data-edit="delete">Delete</button></div>
@@ -114,22 +114,22 @@ body:has(dialog[open]) {overflow:hidden}
 </fieldset><output role="status"></output></form></div>
 <div id="Security" hidden><h2>Security</h2>
 <div class="row"><div>Password<p>Use a unique password with at least 12 characters.</p></div><button data-edit="password">Change password</button></div>
-<div class="row"><div>Recovery email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
+<div class="row"><div>Account email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
 <p id="mail-help"></p></div>
 <output id="settings-message" role="status"></output>
 </div>
-<dialog aria-labelledby="mail-title"><h2 id="mail-title">Recovery email</h2>
-<form id="mail"><p>Use an address you control. Your recovery email stays private.</p>
+<dialog aria-labelledby="mail-title"><h2 id="mail-title">Account email</h2>
+<form id="mail"><p>Use an address you control. Your verified address is used for sign-in and password resets. It stays private.</p>
 <label>Email<input type="email" name="email" maxlength="254" required autocomplete="email"></label>
 <label>Current password<input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>
 <button type="button" data-cancel>Cancel</button> <button type="submit" class="primary" id="send-email">Save email</button>
 <output role="status"></output></form></dialog>
-<dialog aria-labelledby="username-title"><h2 id="username-title">Change username</h2>
+<dialog aria-labelledby="username-title"><h2 id="username-title">Change portfolio URL</h2>
 <form id="username">
-<p>This changes your sign-in and public URL. Your old link may be claimed by someone else.</p>
-<label>New username<input name="username" required pattern="[a-z][a-z0-9\-]{2,29}" autocomplete="username" maxlength="30"></label>
+<p>This changes your public link only. Your old link may be claimed by someone else.</p>
+<label>Portfolio URL · /p/<input name="username" required pattern="[a-z][a-z0-9\-]{2,29}" autocomplete="off" maxlength="30"></label>
 <p>Use 3–30 lowercase letters, numbers or hyphens. Start with a letter.</p>
-<label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="button" data-cancel>Cancel</button> <button type="submit" class="primary">Change username</button><output role="status"></output></form>
+<label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="button" data-cancel>Cancel</button> <button type="submit" class="primary">Change portfolio URL</button><output role="status"></output></form>
 </dialog>
 <dialog aria-labelledby="password-title"><h2 id="password-title">Change password</h2>
 <form id="password"><label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
@@ -138,25 +138,26 @@ body:has(dialog[open]) {overflow:hidden}
 <button type="button" data-cancel>Cancel</button> <button type="submit" class="primary">Update password</button><output role="status"></output></form>
 </dialog>
 <dialog aria-labelledby="delete-title"><h2 id="delete-title">Delete account</h2>
-<form id="delete"><p>This permanently deletes your portfolio, Studio notes, and account. Your public link may be reused.</p>
-<label>Type your username without @ to confirm<input name="confirmation" autocomplete="off" required></label>
+<form id="delete"><p id="delete-id"></p><p>This permanently deletes your portfolio, Studio notes, and account. Your public link may be reused.</p>
+<label>Type your portfolio ID to confirm<input name="confirmation" autocomplete="off" required></label>
 <label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="button" data-cancel>Cancel</button> <button type="submit" class="danger">Delete account permanently</button><output role="status"></output></form>
 </dialog>
 </section></dialog>
 <section id="account" data-mode="signup" hidden>
 <small>Portfolio studio</small>
 <h1 id="heading">Create your AI portfolio</h1>
-<p>Choose a public username. Your portfolio starts as a private draft.</p>
+<p>We’ll email you a link to set your password. Your portfolio starts as a private draft.</p>
 <form id="credentials">
-<label id="signup-email">Recovery email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
-<label>Username<input name="handle" required pattern="[a-z][a-z0-9\-]{2,29}" placeholder="alex-chen" autocomplete="username"></label>
-<p>3–30 lowercase letters, numbers or hyphens. Start with a letter.</p>
+<label id="signup-email">Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+<label hidden>Previous username<input disabled name="handle" required pattern="[a-z][a-z0-9\-]{2,29}" placeholder="alex-chen" autocomplete="username"></label>
+
 <label hidden id="code-field">Recovery code<input required name="code" disabled autocomplete="off"></label>
-<label>Password<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></label>
-<button class="primary" id="submit-account">Create account</button>
+<label hidden>Password<input disabled name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></label>
+<button class="primary" id="submit-account">Email me a signup link</button>
 </form>
 <button id="switch">Already have an account? Sign in</button>
 <button id="forgot">Forgot password?</button>
+<button id="old-login" hidden>No verified email? Use your old username</button>
 <button id="legacy" hidden>Use a saved recovery code</button>
 </section>
 <section id="editor" hidden>

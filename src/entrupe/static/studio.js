@@ -50,7 +50,8 @@ function updateAccount(data) {
             byId("display-name").textContent = data.name || data.handle;
             byId("initials").textContent = (data.name || data.handle).trim().split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
         }
-        byId("account-name").textContent = "@" + data.handle;
+        byId("account-name").textContent = "/p/" + data.handle;
+        byId("delete-id").textContent = "Portfolio ID: " + data.handle;
         byId("visibility").textContent = data.published ? "Published" : "Private draft";
         byId("public-link").hidden = !data.published;
         byId("public-link").href = "/p/" + data.handle;
@@ -96,31 +97,39 @@ byId("switch").onclick = () => {
     byId("account").dataset.mode = action;
     byId("credentials").elements.password.placeholder = action === "login" ? "Password" : "At least 12 characters";
     byId("heading").textContent = action === "login" ? "Welcome back" : "Create your AI portfolio";
-    byId("submit-account").textContent = action === "login" ? "Sign in" : "Create account";
+    byId("submit-account").textContent = action === "login" ? "Sign in" : "Email me a signup link";
     byId("switch").textContent = action === "login" ? "Create an account" : "Already have an account? Sign in";
     byId("credentials").elements.password.autocomplete = action === "login" ? "current-password" : "new-password";
 };
 function authFields(next) {
     const form = byId("credentials");
     for (const [field, visible] of Object.entries({
-        email: ["signup","forgot"].includes(next),
-        handle: ["signup","login","recover"].includes(next),
-        password: next !== "forgot", code: next === "recover"
+        email: ["signup","forgot","login"].includes(next),
+        handle: ["old-login","recover"].includes(next),
+        password: !["signup","forgot"].includes(next), code: next === "recover"
     })) {
         const input = form.elements[field];
         if (!input) continue;
         input.disabled = !visible;
         input.closest("label").hidden = !visible;
     }
+    form.elements.email.autocomplete = next === "login" ? "username" : "email";
+    byId("old-login").hidden = !["old-login","login"].includes(next);
+    byId("old-login").textContent = next === "old-login" ? "Use email instead" : "No verified email? Use your old username";
     if (byId("legacy")) byId("legacy").hidden = next !== "forgot";
     byId("notice").textContent = "";
 }
+byId("old-login").onclick = () => {
+    const form = byId("credentials");
+    form.elements.password.value = "";
+    authFields(form.elements.handle.disabled ? "old-login" : "login");
+};
 function emailScreen(next) {
     action = next;
     authFields(next);
     byId("account").dataset.mode = next;
-    byId("heading").textContent = {forgot:"Reset your password",reset:"Set a new password",verify:"Verify your email"}[next];
-    byId("submit-account").textContent = {forgot:"Send reset link",reset:"Update password",verify:"Verify email"}[next];
+    byId("heading").textContent = {register:"Set your password",forgot:"Reset your password",reset:"Set a new password",verify:"Verify your email"}[next];
+    byId("submit-account").textContent = {register:"Create account",forgot:"Send reset link",reset:"Update password",verify:"Verify email"}[next];
     byId("switch").textContent = "Back to sign in";
     const password = byId("credentials").elements.password;
     password.value = "";
@@ -139,6 +148,11 @@ if (byId("legacy")) byId("legacy").onclick = legacyRecovery;
 byId("credentials").onsubmit = event => {
     event.preventDefault();
     run(byId("submit-account"), async () => {
+        if (action === "register") {
+            await api("email/register", "POST", {token:mailToken,password:event.target.elements.password.value});
+            location.replace("/studio");
+            return;
+        }
         if (action === "forgot") {
             await api("email/forgot", "POST", {email:event.target.elements.email.value});
             byId("notice").textContent = "If this email is verified, a reset link will arrive shortly. It expires in 30 minutes.";
@@ -154,6 +168,10 @@ byId("credentials").onsubmit = event => {
         }
         const data = await api(action === "recover" ? "recover" : "accounts/" + action,
             "POST", Object.fromEntries(new FormData(event.target)));
+        if (data.registration) {
+            byId("notice").textContent = "Check your inbox for a signup link valid for 30 minutes. Already registered? Sign in or reset your password.";
+            return;
+        }
         if (data.code) {
             byId("backup-code").textContent = data.code;
             byId("backup").hidden = false;
@@ -162,7 +180,10 @@ byId("credentials").onsubmit = event => {
         else {
             edit(data);
             if (data.verification) byId("notice").textContent = "Check your email to verify your recovery address. The link expires in 30 minutes.";
-            if (mode === "account") openSettings();
+            if (data.needs_email) {
+                openSettings();
+                selectPane("Security");
+            } else if (mode === "account") openSettings();
         }
         event.target.reset();
     });
@@ -364,7 +385,7 @@ async function loadNotes() {
 }
 const mode = new URLSearchParams(location.search).get("mode");
 const mailToken = location.hash.slice(1);
-const redeeming = ["verify","reset"].includes(mode) && !!mailToken;
+const redeeming = ["verify","reset","register"].includes(mode) && !!mailToken;
 if (redeeming) {
     history.replaceState(null, "", "/studio?mode=login");
     emailScreen(mode);
@@ -405,7 +426,7 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
             if (!privacy) form.reset();
             const modal = form.closest("#preferences dialog");
             if (modal) modal.close();
-            feedback(modal ? preferences.querySelector(".content") : form, {privacy:"Privacy settings saved.", username:"Username updated to @" + current.handle + ".", password:"Password updated."}[operation]);
+            feedback(modal ? preferences.querySelector(".content") : form, {privacy:"Privacy settings saved.", username:"Portfolio URL updated to /p/" + current.handle + ".", password:"Password updated."}[operation]);
         } catch (error) {
             feedback(form, error.message, true);
         } finally {
@@ -456,7 +477,7 @@ async function loadEmail() {
     byId("mail-help").textContent = !info.enabled
         ? "Email delivery is not active yet. Keep your recovery code until your email is verified."
         : info.pending ? "Pending verification: " + info.pending + ". Open Manage email to resend the link."
-        : info.address ? "Password reset links go to your verified email." : "Add and verify your email to receive password reset links.";
+        : info.address ? "Use this email to sign in and reset your password." : "Add and verify your email to sign in with it and receive password reset links.";
 }
 if (byId("mail")) byId("mail").onsubmit = event => {
     event.preventDefault();

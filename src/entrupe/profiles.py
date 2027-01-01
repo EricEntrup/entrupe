@@ -64,11 +64,13 @@ def database():
 
 class Credentials(BaseModel):
     email: str | None = Field(default=None, max_length=254)
+    handle: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{2,29}$")
+    password: str | None = Field(default=None, min_length=12, max_length=256)
+
+
+class ResetCredentials(BaseModel):
     handle: str = Field(pattern=r"^[a-z][a-z0-9-]{2,29}$")
     password: str = Field(min_length=12, max_length=256)
-
-
-class ResetCredentials(Credentials):
     code: str = Field(min_length=1, max_length=128)
 
 
@@ -113,9 +115,12 @@ def send_link(address, purpose, token, handle):
     import logging
     import urllib.request
     title = "Verify your Entrupe email" if purpose == "verify" else "Reset your Entrupe password"
+    if purpose == "register":
+        title = "Finish creating your Entrupe account"
+    recipient = "" if purpose == "register" else f" for @{handle}"
     link = f"https://ericentrup.com/studio?mode={purpose}#{token}"
     payload = {"from": os.environ["RESEND_FROM"], "to": [address], "subject": title,
-               "text": f"{title} for @{handle} using this link within 30 minutes:\n\n{link}\n\n"
+               "text": f"{title}{recipient} using this link within 30 minutes:\n\n{link}\n\n"
                        "If you didn't request this, ignore this message."}
     req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
         headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
@@ -191,6 +196,30 @@ def forgot_email(body: EmailRequest, request: Request, tasks: BackgroundTasks):
     return {"ok": True}
 
 
+@router.post("/api/email/register")
+def register(body: LinkRequest, request: Request):
+    digest = hashlib.sha256(body.token.encode()).digest()
+    throttle(request, "register", digest.hex())
+    salt = secrets.token_bytes(16)
+    hashed = password_hash(body.password, salt)
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("""DELETE FROM mail_links WHERE digest=? AND purpose='register'
+                            AND expires>? RETURNING address""", (digest,time())).fetchone()
+        if not row:
+            raise HTTPException(400, "This link is invalid or expired. Start signup again.")
+        handle = "portfolio-" + secrets.token_hex(6)
+        token = secrets.token_urlsafe(32)
+        try:
+            db.execute("INSERT INTO emails(handle,address) VALUES(?,?)", (handle,row["address"]))
+            db.execute("""INSERT INTO portfolios(handle,salt,digest,session,expires)
+                          VALUES(?,?,?,?,?)""", (handle,salt,hashed,token,time()+604800))
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, "This email is already registered. Sign in instead.") from None
+        request.session.update(owner=handle, token=token)
+        return profile(owner(request, db))
+
+
 @router.post("/api/email/{purpose}")
 def redeem_link(purpose: str, body: LinkRequest, request: Request):
     if purpose not in ("reset", "verify"):
@@ -218,6 +247,7 @@ def redeem_link(purpose: str, body: LinkRequest, request: Request):
             try:
                 changed = db.execute("UPDATE emails SET address=pending,pending=NULL WHERE handle=? AND pending=?",
                                      (handle,row["address"]))
+                db.execute("DELETE FROM mail_links WHERE address=? AND purpose='register'", (row["address"],))
             except sqlite3.IntegrityError:
                 raise HTTPException(409, "This address is already verified on another account.") from None
         else:
@@ -317,40 +347,45 @@ def status():
 
 @router.post("/api/accounts/{action}")
 def account(tasks: BackgroundTasks, action: str, body: Credentials, request: Request, response: Response):
-    if action not in ("signup", "login") or body.handle == "eric":
-        raise HTTPException(400, "Choose another username.")
-    throttle(request, action, body.handle)
     response.headers["Cache-Control"] = "no-store"
+    address = normalize_email(body.email) if body.email is not None else None
+    if action not in ("signup", "login") or not (address or body.handle):
+        raise HTTPException(422, "Enter an email address.")
+    identity = hashlib.sha256(address.encode()).hexdigest() if address else body.handle
+    throttle(request, action, identity)
+    if action == "signup":
+        if not address:
+            raise HTTPException(422, "Enter an email address.")
+        if not mail_enabled():
+            raise HTTPException(503, "Email signup is temporarily unavailable.")
+        with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM emails WHERE address=?", (address,)).fetchone():
+                queue_link(db, tasks, "signup:" + identity, address, "register")
+        return {"registration": True}
+
+    invalid = HTTPException(401, "Check your sign-in details and try again.")
+    if not body.password:
+        raise invalid
     with database() as db:
-        row = db.execute("SELECT * FROM portfolios WHERE handle=?", (body.handle,)).fetchone()
+        row = db.execute("""SELECT p.* FROM portfolios p LEFT JOIN emails e ON e.handle=p.handle
+                            WHERE e.address=? OR (? IS NULL AND p.handle=? AND e.address IS NULL)""",
+                         (address, address, body.handle)).fetchone()
         salt = row["salt"] if row else secrets.token_bytes(16)
         digest = password_hash(body.password, salt)
-        if action == "signup":
-            try:
-                db.execute(
-                    "INSERT INTO portfolios(handle,salt,digest) VALUES(?,?,?)",
-                    (body.handle, salt, digest),
-                )
-            except sqlite3.IntegrityError:
-                raise HTTPException(409, "That username is taken.") from None
-        elif not row or not secrets.compare_digest(row["digest"], digest):
-            raise HTTPException(401, "Check your username and password.")
+        if not row or not secrets.compare_digest(row["digest"], digest):
+            raise invalid
+        handle = row["handle"]
         token = secrets.token_urlsafe(32)
         if not db.execute(
-            "UPDATE portfolios SET session=?, expires=? WHERE handle=? AND digest=?",
-            (token, time() + 604800, body.handle, digest),
+            """UPDATE portfolios SET session=?, expires=? WHERE handle=? AND digest=?
+               AND (SELECT address FROM emails WHERE handle=?) IS ?""",
+            (token, time() + 604800, handle, digest, handle, address),
         ).rowcount:
-            raise HTTPException(401, "Sign in again.")
-        request.session.update(owner=body.handle, token=token)
+            raise invalid
+        request.session.update(owner=handle, token=token)
         result = profile(owner(request, db))
-        if action == "signup":
-            address = normalize_email(body.email)
-            db.execute("INSERT INTO emails(handle,pending) VALUES(?,?)", (body.handle,address))
-            if mail_enabled():
-                queue_link(db, tasks, body.handle, address, "verify")
-                result["verification"] = True
-            else:
-                result["code"] = rotate_code(db, body.handle)
+        result["needs_email"] = not address
         return result
 
 
@@ -417,12 +452,12 @@ def change_account(operation: str, body: AccountEdit, request: Request):
             return {"deleted": True}
         if operation == "username" and body.username:
             if body.username in (handle, FEATURED["handle"]):
-                raise HTTPException(409, "Choose a different username.")
+                raise HTTPException(409, "Choose a different portfolio URL.")
             try:
                 for table in ["portfolios", *tables]:
                     db.execute(f"UPDATE {table} SET handle=? WHERE handle=?", (body.username, handle))
             except sqlite3.IntegrityError:
-                raise HTTPException(409, "That username is taken.") from None
+                raise HTTPException(409, "That portfolio URL is taken.") from None
             handle = body.username
         elif operation == "password" and body.new_password:
             if body.new_password == body.password:
