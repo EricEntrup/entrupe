@@ -214,6 +214,7 @@ function renderProfile(profile) {
     else if (profile.referral && credit.querySelector("a"))
         credit.querySelector("a").href = "/r/"+profile.referral;
     const name = profile.name.trim() || "Your name";
+    document.body.classList.toggle("demo", !!profile.demo);
     if (profile.demo) {
         document.querySelector(".description").textContent =
             "Alex is fictional. Ask about the support assistant, team leadership or a job description to try Entrupe.";
@@ -276,7 +277,8 @@ function renderProfile(profile) {
     for (const prompt of prompts) {
         const button = document.createElement("button");
         button.className = "suggestion";
-        button.textContent = prompt;
+        button.textContent = profile.demo && prompt.startsWith("Create a tailored résumé")
+            ? "Tailor a résumé for a senior AI role" : prompt;
         button.disabled = previewMode;
         button.onclick = () => sendMessage(prompt);
         document.querySelector(".suggestions").append(button);

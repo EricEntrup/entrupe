@@ -462,3 +462,17 @@ button:disabled {
 }
 
 #sources a:hover { text-decoration: underline; }
+
+@media screen and (max-width: 860px) {
+    #preview { width: 96vw; }
+    #preview.mobile-ready #sheet { width: 100%; height: auto; padding: 20px; font-size: 10.5pt !important; }
+    #preview.mobile-ready #sheet header { grid-template-columns: 1fr; }
+    #preview.mobile-ready #sheet header a { white-space: normal; }
+    #preview .actions { position: sticky; top: 0; background: #f5f7f7; z-index: 1; }
+}
+@media (max-width: 600px) {
+    .demo .suggestions { gap: 8px; }
+    .demo .suggestion { padding: 10px 12px; font-size: 15px; }
+    .demo .description { margin: 12px auto; font-size: 15px; }
+    .demo #welcome { margin-top: 12px; }
+}

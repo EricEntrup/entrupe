@@ -2,6 +2,7 @@ const preview = document.querySelector("#preview");
 const sheet = document.querySelector("#sheet");
 const printResume = document.querySelector("#print-resume");
 function previewResume(data,currentProfile) {
+    preview.classList.remove("mobile-ready");
     sheet.replaceChildren();
     sheet.style.lineHeight = "1.4";
     function line(tag, value) {
@@ -90,6 +91,7 @@ function previewResume(data,currentProfile) {
     document.querySelector("#review").textContent = printResume.disabled
         ? "Draft exceeds one page. Please regenerate."
         : "Review the draft for accuracy before sharing.";
+    preview.classList.add("mobile-ready");
     preview.scrollTop = 0;
 }
 
