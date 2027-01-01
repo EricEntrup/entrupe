@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
-<link rel="stylesheet" href="/static/studio.css?v=settings4">
+<link rel="stylesheet" href="/static/studio.css?v=chat1">
 <script defer src="/static/resume-view.js?v=shared1"></script>
-<script defer src="/static/studio.js?v=settings4"></script>
+<script defer src="/static/studio.js?v=chat1"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -196,7 +196,7 @@ body:has(dialog[open]) {overflow:hidden}
 <div id="Account">
 <h2>Account</h2>
 <div class="row"><div id="initials"></div><div class="identity"><strong id="display-name"></strong><p id="account-name"></p></div><button data-edit="username">Edit URL</button></div>
-<div class="row"><div>Portfolio<p><b id="visibility"></b> <a id="public-link" hidden target="_blank" rel="noopener">View page ↗</a></p></div><button id="manage-profile">Edit portfolio</button></div>
+<div class="row"><div>Portfolio<p><b id="visibility"></b> <a id="public-link" hidden target="_blank" rel="noopener">Open AI chat ↗</a></p></div><button id="manage-profile">Edit portfolio</button></div>
 <form id="brand-form" hidden><label>Custom portfolio footer<input id="brand-input" maxlength="50" placeholder="Leave blank for Entrupe branding"></label><button>Save footer</button><output role="status"></output></form>
 <div class="row"><div>Delete account<p>This permanently removes your portfolio and private notes.</p></div><button class="danger" data-edit="delete">Delete…</button></div>
 </div>
@@ -283,7 +283,10 @@ body:has(dialog[open]) {overflow:hidden}
 <button id="legacy" hidden>Use a saved recovery code</button>
 </section>
 <section id="editor" hidden>
+<div class="portfolio-status">
 <small id="state"></small>
+<a id="open-chat" hidden target="_blank" rel="noopener">Open AI chat ↗</a>
+</div>
 <h1>Your portfolio</h1>
 <nav id="tabs" aria-label="Studio">
 <button data-view="source">Sources</button>
@@ -339,8 +342,8 @@ body:has(dialog[open]) {overflow:hidden}
 <p>Publishing updates <strong id="publish-path"></strong>. Chat and tailored résumés use this background. Publishing shares your profile and links with anyone who has your link. Questions and published profile text go to OpenRouter. Remove private details first.</p>
 <div class="actions"><button class="primary" id="publish">Publish</button>
 <button type="button" id="draft">Save draft</button>
-<button type="button" id="preview-profile">Preview</button></div>
-<a id="share" hidden target="_blank" rel="noopener"></a>
+<button type="button" id="preview-profile">Preview layout</button></div>
+<a id="share" hidden target="_blank" rel="noopener"><strong>Open AI chat ↗</strong><span id="chat-url"></span></a>
 </form>
 </section>
 <section id="visitor" hidden>

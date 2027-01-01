@@ -75,16 +75,17 @@ function updateAccount(data) {
         byId("account-name").textContent = data.public_path ? path + " · /p/" + data.handle : path;
         byId("delete-id").textContent = "Portfolio ID: " + data.handle;
         byId("visibility").textContent = data.published ? "Published" : "Private draft";
-        byId("public-link").hidden = !data.published;
-        byId("public-link").href = path;
     }
     byId("state").textContent = data.published ? "Published" : "Private draft";
     byId("publish").textContent = data.published ? "Update public page" : "Publish";
     byId("draft").textContent = data.published ? "Unpublish and save" : "Save draft";
-    byId("share").hidden = !data.published;
-    byId("share").href = path;
-    byId("share").textContent = byId("share").href;
-    byId("share").target = "_self";
+    for (const id of ["open-chat", "share", "public-link"]) {
+        const link = byId(id);
+        link.hidden = !data.published;
+        if (data.published) link.href = path;
+        else link.removeAttribute("href");
+    }
+    byId("chat-url").textContent = data.published ? byId("share").href : "";
 }
 
 function display(data) {
@@ -221,7 +222,7 @@ function saveProfile(published) {
         byId("draft").disabled = true;
         try {
             edit(await api("me", "PUT", {...fields(), published}));
-            byId("notice").textContent = published ? "Published. Share your link above." : "Saved privately.";
+            byId("notice").textContent = published ? "Published. Your AI chat is live." : "Saved privately. Publish to enable visitor chat.";
         } finally {
             byId("draft").disabled = false;
         }

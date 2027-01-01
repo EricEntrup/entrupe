@@ -24,7 +24,14 @@ button:disabled { opacity: .55; }
 #notice { color: #913f25; }
 main:has(#visitor:not([hidden])) { width: 96%; margin: 0 auto; padding: 0; }
 #portfolio-preview { width: 100%; height: 78dvh; border: 1px solid #eee; margin-top: 10px; }
-#share { overflow-wrap: anywhere; }
+.portfolio-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.portfolio-status small { margin: 0; }
+#open-chat, #share { font-size: 14px; font-weight: 600; text-decoration: none; }
+#open-chat { padding: 11px 14px; border-radius: 10px; background: #08796e; color: white; }
+#open-chat:hover { background: #065e56; }
+#share { overflow-wrap: anywhere; padding: 14px 16px; border-radius: 12px; background: #eff9f6; }
+#share:hover strong { text-decoration: underline; }
+#chat-url { display: block; font-weight: 400; margin-top: 3px; }
 #share:not([hidden]) { display: block; margin-top: 16px; }
 
 [hidden] { display: none !important; }

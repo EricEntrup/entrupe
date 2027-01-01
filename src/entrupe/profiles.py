@@ -8,7 +8,7 @@ from pathlib import Path
 from time import time
 
 from fastapi import BackgroundTasks, APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
@@ -362,7 +362,11 @@ def profile(row):
 
 
 @router.get("/studio")
-def page():
+def page(request: Request):
+    # Keep Studio sessions on the host registered for OAuth and billing returns.
+    if request.url.hostname in {"entrupe.com", "www.entrupe.com"}:
+        target = request.url.replace(scheme="https", netloc="ericentrup.com")
+        return RedirectResponse(str(target), status_code=307, headers={"Cache-Control": "no-store"})
     return FileResponse(STATIC_DIR / "studio.html")
 
 
