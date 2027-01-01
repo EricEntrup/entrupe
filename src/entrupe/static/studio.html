@@ -6,7 +6,7 @@
 <title>Portfolio studio · entrupe</title>
 <link rel="stylesheet" href="/static/studio.css?v=knowledge1">
 <script defer src="/static/resume-view.js?v=1"></script>
-<script defer src="/static/studio.js?v=plans2"></script>
+<script defer src="/static/studio.js?v=career3"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -146,6 +146,17 @@ body:has(dialog[open]) {overflow:hidden}
 #offers button:first-child {background:#08796e;color:white}
 #meters progress {display:block;width:100%;accent-color:#08796e;height:10px}
 #level {font-size:23px;letter-spacing:-.04em}
+#task-result:not(:empty) {margin:16px 0;padding:16px;border-left:3px solid #08786f;background:#f4faf8;color:#182421}
+#task-result strong {color:#08685f}
+#career select {font:inherit;padding:10px;border:1px solid #ccd8d5;background:white;color:inherit;border-radius:10px;max-width:100%}
+#career button[hidden], #career label[hidden] {display:none}
+@media screen and (max-width:860px) {
+  #preview {width:96vw}
+  #preview.mobile-ready #sheet {width:100%;height:auto;padding:20px;font-size:10.5pt!important}
+  #preview.mobile-ready #sheet header {grid-template-columns:1fr}
+  #preview.mobile-ready #sheet header a {white-space:normal}
+  #preview .actions {position:sticky;top:0;background:#f5f7f7;z-index:1}
+}
 #task-result {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
 #preferences #billing-error {color:#983628}
 #referral {font-size:14px}
@@ -274,13 +285,15 @@ body:has(dialog[open]) {overflow:hidden}
 </nav>
 <div id="workspace" hidden>
 <div id="career" hidden><h2>Private career tools</h2>
-<p>Use your current Knowledge draft, or your saved portfolio if the draft is empty. Your input goes to OpenRouter. Results stay in this tab until you copy or save them.</p>
+<p>Uses your Knowledge draft first, then your Portfolio draft. Your input goes to OpenRouter. Nothing is published.</p>
 <form id="career-form"><label>Tool <select id="tool-kind">
 <option value="resume">Tailor a résumé</option><option value="interview">Project interview · Pro</option>
 <option value="fit">Job fit analysis · Pro</option><option value="coach">Career coaching · Pro</option></select></label>
+<label id="draft-label">Name on résumé<input id="draft-name" maxlength="80" placeholder="For this draft only" required></label>
 <label>Job posting or career details<textarea id="task-input" minlength="5" maxlength="15000" rows="6" required placeholder="Paste the job description"></textarea></label>
-<div class="actions"><button id="run-task" class="primary">Continue</button><button type="button" id="compare-plan">My plan</button></div></form>
-<p role="status" id="task-info"></p><div id="task-result"></div><button hidden id="append-answer">Copy result to Knowledge draft</button></div>
+<div class="actions"><button id="run-task" class="primary">Create résumé</button><button type="button" id="compare-plan">My plan</button></div></form>
+<p role="status" id="task-info"></p><button type="button" hidden id="reopen">View résumé again</button>
+<div id="task-result"></div><button hidden id="restart-task">New interview</button><button hidden id="append-answer">Copy result to Knowledge draft</button></div>
 <div id="source">
 <h2>Start with your résumé</h2>
 <p>Upload a PDF, Word document (.docx), Markdown or text file up to 5 MB, or paste your experience below.</p>

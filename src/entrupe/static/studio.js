@@ -227,6 +227,9 @@ function view(id) {
     byId("original").textContent = raw.value || "No source uploaded.";
     byId("notice").textContent = "";
     if (id === "inbox") renderQuestions();
+    if (id === "career" && !byId("draft-name").value) {
+        byId("draft-name").value = byId("profile").elements.name.value.trim() || current.name || "";
+    }
 }
 
 function dirty() {
@@ -670,49 +673,113 @@ function goPlan() {
 byId("compare-plan").onclick = goPlan;
 byId("see-usage").onclick = () => selectPane("Usage");
 byId("see-plan").onclick = goPlan;
-byId("tool-kind").onchange = () => {
-    byId("append-answer").hidden = true;
-    byId("task-result").textContent = "";
-    byId("task-input").value = "";
-    byId("task-input").placeholder = {resume:"Paste the job description",fit:"Paste the job description",interview:"Describe a project you recently completed",coach:"What would you like to work on?"}[byId("tool-kind").value];
+const toolKind = byId("tool-kind");
+const taskField = byId("task-input");
+const taskStatus = byId("task-info");
+const taskOutput = byId("task-result");
+const drafts = new Map();
+const tools = {
+    resume: ["Paste the job description", "Create résumé"],
+    fit: ["Paste the job description", "Analyze job fit"],
+    interview: ["Describe a project you recently completed", "Start interview"],
+    coach: ["What would you like to work on?", "Ask coach"]
 };
+
+function renderTask() {
+    const kind = toolKind.value;
+    const draft = drafts.get(kind) || {};
+    const ongoing = kind === "interview" && draft.result;
+    byId("draft-label").hidden = byId("draft-name").disabled = kind !== "resume";
+    taskField.value = draft.input || "";
+    taskField.placeholder = ongoing ? "Answer the latest question" : tools[kind][0];
+    taskField.minLength = ongoing ? 1 : 5;
+    byId("run-task").textContent = ongoing ? "Send answer" : tools[kind][1];
+    byId("restart-task").hidden = !ongoing;
+    byId("reopen").hidden = !draft.resume;
+    byId("append-answer").hidden = !draft.result || draft.copied;
+    byId("append-answer").textContent = ongoing ? "Copy my answers to Knowledge draft" : "Copy result to Knowledge draft";
+    taskStatus.textContent = "";
+    taskOutput.replaceChildren();
+    // Treat model text as untrusted. Render emphasis with DOM nodes only.
+    const text = (draft.result || "").replace(/^#{1,6} (.+)$/gm, "**$1**");
+    for (const part of text.split(/(\*\*[^*\n]+\*\*)/g)) {
+        if (!part) continue;
+        if (part.startsWith("**") && part.endsWith("**")) {
+            const bold = document.createElement("strong");
+            bold.textContent = part.slice(2,-2);
+            taskOutput.append(bold);
+        } else taskOutput.append(part);
+    }
+}
+toolKind.onchange = renderTask;
+taskField.oninput = () => {
+    drafts.set(toolKind.value, {...drafts.get(toolKind.value), input:taskField.value});
+};
+byId("restart-task").onclick = () => {
+    drafts.delete("interview");
+    renderTask();
+    taskField.focus();
+};
+function openDraft() {
+    const draft = drafts.get("resume");
+    byId("preview").classList.remove("mobile-ready");
+    previewResume(draft.resume,draft.profile);
+    byId("preview").classList.add("mobile-ready");
+}
+byId("reopen").onclick = openDraft;
 byId("career-form").onsubmit = async event => {
     event.preventDefault();
-    const button = byId("run-task");
-    const kind = byId("tool-kind").value;
-    const field = byId("task-input");
-    const output = byId("task-result");
-    const background = knowledge.value.trim() || current.bio;
-    if (background.trim().length<20) {
-        output.textContent="Add your experience in Knowledge or Portfolio first.";
+    const kind = toolKind.value;
+    const draft = drafts.get(kind) || {};
+    const input = taskField.value.trim();
+    const source = knowledge.value.trim() || background.value.trim();
+    const name = byId("draft-name").value.trim();
+    if (source.length < 20) {
+        taskStatus.textContent = "Add your experience in Knowledge or Portfolio first.";
         return;
     }
-    const prompt = (kind==="interview" ? output.textContent+"\n" : "")+field.value.trim();
-    button.disabled = byId("tool-kind").disabled = true;
-    byId("task-info").textContent = "Working…";
+    if (kind === "resume" && !name) {
+        taskStatus.textContent = "Enter a name for this résumé.";
+        return;
+    }
+    const interview = kind === "interview";
+    const prompt = interview ? [draft.result, "You: "+input].filter(Boolean).join("\n\n") : input;
+    if (!input || prompt.length > 16000) {
+        taskStatus.textContent = !input ? "Enter a question or answer." : "Copy your answers and start a new interview.";
+        return;
+    }
+    const controls = ["run-task","tool-kind","task-input","restart-task","append-answer","reopen","draft-name"];
+    controls.forEach(id=>byId(id).disabled=true);
+    taskStatus.textContent = "Working…";
     try {
-        const result = await api("studio/career","POST",{kind,prompt,background});
+        const result = await api("studio/career","POST",{kind,prompt,background:source,...(kind==="resume"?{name}:{})});
         if (result.resume) {
-            previewResume(result.resume,current);
-            output.textContent = "";
-        } else {
-            output.textContent = (kind==="interview" ? prompt+"\n\n" : "")+result.response;
-            byId("append-answer").hidden = false;
-            if (kind==="interview") field.value="";
-        }
-        byId("task-info").textContent = "Review before sharing.";
+            drafts.set(kind,{input,resume:result.resume,profile:{...current}});
+        } else if (interview) {
+            drafts.set(kind,{result:prompt+"\n\nInterviewer: "+result.response,answers:[...(draft.answers||[]),input]});
+        } else drafts.set(kind,{input,result:result.response});
+        renderTask();
+        if (result.resume) openDraft();
+        taskStatus.textContent = interview ? "Answer below or copy your notes for review." : "Review before sharing.";
     } catch (err) {
-        byId("task-info").textContent = err.message;
-    } finally { button.disabled = byId("tool-kind").disabled = false; }
+        taskStatus.textContent = err.message;
+    } finally {
+        controls.forEach(id=>byId(id).disabled=false);
+        byId("draft-name").disabled = kind !== "resume";
+    }
 };
 byId("append-answer").onclick = () => {
-    const text = byId("task-result").textContent.trim();
-    if (!text) return;
-    if (knowledge.value.length+text.length+2>24000) {
-        byId("task-info").textContent="Not enough space. Copy the relevant details into Knowledge.";
+    const draft = drafts.get(toolKind.value);
+    const text = draft.answers ? draft.answers.join("\n") : draft.result.trim();
+    const combined = [knowledge.value, text].filter(Boolean).join("\n\n");
+    if (combined.length > 24000) {
+        taskStatus.textContent="Not enough space. Copy the relevant details into Knowledge.";
         return;
     }
-    knowledge.value += "\n\n"+text;
+    knowledge.value = combined;
+    draft.answers = [];
+    draft.copied = true;
     dirty();
+    renderTask();
     view("notes");
 };

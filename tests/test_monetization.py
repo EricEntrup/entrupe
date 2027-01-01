@@ -245,3 +245,28 @@ def test_complimentary_pro(client, monkeypatch):
     assert usage.paid(dict(member, handle="renamed"))
     monkeypatch.delenv("COMPLIMENTARY_PRO_MEMBER_ID")
     assert not client.get("/api/billing").json()["pro"]
+
+
+def test_private_career_tools(client, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(text="  ")
+    model = SimpleNamespace(invoke=lambda messages: response)
+    agent = SimpleNamespace(openrouter_model=lambda _: model, tailor=lambda prompt, person: person)
+    monkeypatch.setitem(sys.modules, "entrupe.agent", agent)
+    endpoint = "/api/studio/career"
+    payload = dict(prompt="Optimize APIs", background="Built a Python API for search.")
+    assert client.post(endpoint, json=dict(payload, kind="coach")).status_code == 402
+    with profiles.database() as db:
+        monkeypatch.setenv("COMPLIMENTARY_PRO_MEMBER_ID", usage.member(db, "demo")["id"])
+    assert client.post(endpoint, json=dict(payload, kind="coach")).status_code == 502
+    response.text = "Review your API metrics."
+    for kind in ("coach", "fit", "interview"):
+        assert client.post(endpoint, json=dict(payload, kind=kind)).json()["response"] == response.text
+    draft = client.post(endpoint, json=dict(payload, kind="resume", name="Test Person"))
+    assert draft.json()["resume"]["name"] == "Test Person"
+    with profiles.database() as db:
+        assert db.execute("SELECT name FROM portfolios WHERE handle='demo'").fetchone()[0] == "Demo"
+    counts = client.get("/api/billing").json()["usage"]
+    assert counts["private"] == 2 and counts["interview"] == counts["resume"] == 1
