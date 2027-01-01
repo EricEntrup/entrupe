@@ -42,6 +42,11 @@ class Draft(BaseModel):
     @field_validator("target", "profile", mode="before")
     @classmethod
     def fit_summary(cls, value, info):
+        if info.field_name == "target" and isinstance(value, str):
+            value = re.sub(r"^(?:job title|position|role):\s*", "", value.strip(), flags=re.I)
+            # Keep abbreviations such as Sr. and product names such as .NET.
+            value = re.split(r"\n|(?<!\bSr)(?<!\bJr)(?<!\bDr)(?<!\bSt)\.\s+(?=[A-Z])",
+                             value, maxsplit=1).pop(0).strip()
         return shorten(value, 80 if info.field_name == "target" else 380)
 
 
@@ -127,7 +132,7 @@ def tailor(posting: str, candidate: dict | None = None):
     history = dict(list(jobs.items())[:3])
     lines = {number: accomplishments(body, posting) for number, (_, body) in history.items()}
     prompt += (" Keep the source vocabulary and exact metrics. Shorten or reorder clauses only. "
-               "Do not combine unrelated projects or add outcomes. Prioritize the target role.")
+               "Do not combine unrelated projects or add outcomes. Prioritize the target role. Return only the job title in target, without any responsibilities or posting text.")
     positions = {n: {"title": history[n][0], "lines": dict(enumerate(values, 1))}
                  for n, values in lines.items()}
     material = json.dumps({"positions": positions, "skills": sorted(skills)}, ensure_ascii=False)

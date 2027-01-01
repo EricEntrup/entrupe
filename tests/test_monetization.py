@@ -298,3 +298,15 @@ def test_pro_public_analytics_and_brand(client, monkeypatch):
             assert client.post("/api/p/demo/reset").is_success
         assert client.post("/api/p/demo/chat", json={"message": "Example"}).is_success
     assert client.get("/api/billing").json()["analytics"] == {"threads": 2, "questions": 3}
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Principal AI Platform Engineer. Lead architecture and delivery", "Principal AI Platform Engineer"),
+    ("Job title: Sr. .NET Engineer", "Sr. .NET Engineer"),
+    ("AI Director\nResponsibilities", "AI Director"),
+])
+def test_resume_target(title, expected):
+    from entrupe.skills.tailor_resume.generate import Draft
+    draft = Draft(target=title, profile="Example", highlights=[
+        dict(role=1, source_line=1, text="Built a service.")], skills=[])
+    assert draft.target == expected

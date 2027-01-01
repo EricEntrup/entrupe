@@ -21,7 +21,7 @@ class Branding(BaseModel):
 
 
 PROMPTS = {
-    "fit": "Compare the job posting to the background. List demonstrated strengths with exact evidence, gaps, and next steps. Do not infer qualifications.",
+    "fit": "Compare the job posting to the background. List demonstrated strengths with exact evidence, gaps, and next steps. Separate required qualifications from preferred ones. Label each gap as required, preferred, or unspecified using the posting. Never present a preference as a requirement. Missing evidence is not proof of missing experience. Do not infer qualifications.",
     "interview": "Interview the owner about a career project. Ask one specific follow-up question at a time about their contribution, decisions, scale and measurable impact. If enough detail exists, draft a concise accomplishment and mark uncertainties.",
     "coach": "Answer this professional development question from the owner's background. Give concrete suggestions and distinguish advice from confirmed facts.",
 }
