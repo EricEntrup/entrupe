@@ -157,3 +157,14 @@ def test_summary_length(monkeypatch, count):
     source = "### Lead — Example (2020–Present)\n" + "Technical strategy and delivery. " * 20
     result = resume.tailor("Director", {"name": "Test", "bio": source})
     assert len(result["profile"].split()) == (count if 40 <= count <= 50 else 45)
+
+
+def test_fitted_profile_uses_intact_statements():
+    product = "I lead product development for a platform that gives professionals a place to organize and share their experience."
+    research = "Mentored research engineers and worked with customers to set the direction of multiple programs."
+    jobs = [{"title": "Founder — Example (2026–Present)", "bullets": [product, "Built a prototype."]},
+            {"title": "Lead — Other Company (2020–Present)", "bullets": [research, "Designed models."]}]
+    text = resume.fitted_profile(jobs, {1: 3, 2: 5})
+    assert 40 <= len(text.split()) <= 50
+    assert product in text and research.lower() in text.lower()
+    assert text.index("Other Company") < text.index("Example")
