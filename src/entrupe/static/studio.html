@@ -5,14 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
 <link rel="stylesheet" href="/static/studio.css?v=knowledge1">
-<script defer src="/static/studio.js?v=knowledge1"></script>
+<script defer src="/static/studio.js?v=account2"></script>
+<style>
+#account:is([data-mode="login"],[data-mode="recover"]) p,
+#account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
+#settings-panel { max-width:560px; margin:auto; }
+#settings-panel .actions { margin-top:24px; }
+#settings-panel a { padding:10px; }
+header .actions button { padding:8px 12px; font-size:14px; }
+</style>
 </head>
 <body>
-<header><a href="/">entrupe<span>.</span></a><button id="logout" hidden>Sign out</button></header>
+<header><a href="/">entrupe<span>.</span></a><div class="actions"><button id="settings" hidden>Account</button><button id="logout" hidden>Sign out</button></div></header>
 <main>
 <aside id="backup" hidden>Save this one-time recovery code in your password manager before leaving. It is the only way to reset your password.
 <code id="backup-code"></code><button id="dismiss">I saved it</button></aside>
-<section id="account" hidden>
+<section id="settings-panel" hidden>
+<small>Account</small>
+<h1 id="account-name"></h1>
+<p>Portfolio visibility · <strong id="visibility"></strong></p>
+<p>Manage your display name, headline, professional links and visibility in the portfolio editor.</p>
+<div class="actions"><button class="primary" id="manage-profile">Manage portfolio</button>
+<a id="public-link" hidden target="_blank" rel="noopener">View public page ↗</a></div>
+</section>
+<section id="account" data-mode="signup" hidden>
 <small>Portfolio studio</small>
 <h1 id="heading">Create your AI portfolio</h1>
 <p>Choose a public username. Your portfolio starts as a private draft.</p>
