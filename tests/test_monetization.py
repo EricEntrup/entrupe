@@ -211,3 +211,18 @@ def test_live_transition(client, monkeypatch):
     with profiles.database() as db:
         row = usage.member(db, "demo")
         assert row["billing_mode"] == "live" and not row["credits"]
+
+
+def test_restricted_key_requires_explicit_launch(client, monkeypatch):
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "rk_live_mock")
+    monkeypatch.delenv("BILLING_LIVE", raising=False)
+    assert not billing.mode()
+    monkeypatch.setenv("BILLING_LIVE", "1")
+    assert billing.mode() == "live"
+
+    def denied(*args, **kwargs):
+        raise HTTPException(503) from billing.HTTPError("mock", 403, "Denied", {}, None)
+
+    monkeypatch.setattr(billing, "stripe", denied)
+    for _ in range(2):
+        assert client.post("/api/billing/checkout/pack").status_code == 503

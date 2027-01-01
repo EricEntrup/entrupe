@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 from time import time
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request as Remote, urlopen
 from uuid import uuid4
@@ -30,7 +31,7 @@ def mode():
         return None
     if key.startswith("sk_test_"):
         return "test"
-    if key.startswith("sk_live_") and os.getenv("BILLING_LIVE") == "1":
+    if key.startswith(("sk_live_", "rk_live_")) and os.getenv("BILLING_LIVE") == "1":
         return "live"
 
 
@@ -78,6 +79,39 @@ def remaining(db):
         (mode(), time()),
     ).fetchone()[0]
     return max(0, 100 - used)
+
+
+def create_session(database, row, email, now, sku, order, amount, title):
+    customer = row["customer"]
+    if not customer:
+        customer = stripe(
+            "customers",
+            {"email": email[0], "metadata[member]": row["id"]},
+            "customer-" + row["id"],
+        )["id"]
+        with database() as db:
+            db.execute(
+                "UPDATE members SET customer=?,billing_mode=? WHERE id=?",
+                (customer, mode(), row["id"]),
+            )
+    data = {
+        "customer": customer,
+        "mode": "subscription" if sku == "pro" else "payment",
+        "client_reference_id": order,
+        "expires_at": now + 2100,
+        "payment_method_types[0]": "card",
+        "success_url": SITE + "/studio?mode=plan&checkout=success",
+        "cancel_url": SITE + "/studio?mode=plan&checkout=cancel",
+        "line_items[0][quantity]": 1,
+        "line_items[0][price_data][currency]": "usd",
+        "line_items[0][price_data][product_data][name]": title,
+        "line_items[0][price_data][unit_amount]": amount,
+    }
+    if sku == "pro":
+        data["line_items[0][price_data][recurring][interval]"] = "month"
+    else:
+        data["invoice_creation[enabled]"] = "true"
+    return stripe("checkout/sessions", data, order)
 
 
 def checkout(database, owner, request, sku):
@@ -136,36 +170,15 @@ def checkout(database, owner, request, sku):
             "INSERT INTO orders VALUES(?,?,?,?,'open',NULL,NULL,?,?,?)",
             (order, row["id"], sku, now + 2100, now, amount, mode()),
         )
-    customer = row["customer"]
-    if not customer:
-        customer = stripe(
-            "customers",
-            {"email": email[0], "metadata[member]": row["id"]},
-            "customer-" + row["id"],
-        )["id"]
-        with database() as db:
-            db.execute(
-                "UPDATE members SET customer=?,billing_mode=? WHERE id=?",
-                (customer, mode(), row["id"]),
-            )
-    data = {
-        "customer": customer,
-        "mode": "subscription" if sku == "pro" else "payment",
-        "client_reference_id": order,
-        "expires_at": now + 2100,
-        "payment_method_types[0]": "card",
-        "success_url": SITE + "/studio?mode=plan&checkout=success",
-        "cancel_url": SITE + "/studio?mode=plan&checkout=cancel",
-        "line_items[0][quantity]": 1,
-        "line_items[0][price_data][currency]": "usd",
-        "line_items[0][price_data][product_data][name]": title,
-        "line_items[0][price_data][unit_amount]": amount,
-    }
-    if sku == "pro":
-        data["line_items[0][price_data][recurring][interval]"] = "month"
-    else:
-        data["invoice_creation[enabled]"] = "true"
-    session = stripe("checkout/sessions", data, order)
+    try:
+        session = create_session(database, row, email, now, sku, order, amount, title)
+    except HTTPException as exc:
+        # Release the reservation only on definitive rejection, never a timeout.
+        cause = exc.__cause__
+        if isinstance(cause, HTTPError) and cause.code in (400, 401, 402, 403, 404):
+            with database() as db:
+                db.execute("UPDATE orders SET status='failed' WHERE id=? AND status='open'", (order,))
+        raise
     with database() as db:
         db.execute("UPDATE orders SET checkout=? WHERE id=?", (session["id"], order))
     return {"url": session["url"]}
