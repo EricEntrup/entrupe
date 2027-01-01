@@ -61,3 +61,15 @@ def test_unsupported_metric():
     text = "I led the research team through deployment and grew our sales by 50% in one year."
     assert resume.reviewed_profile(model, text, '{"positions": {}}') is None
     model.with_structured_output.assert_not_called()
+
+
+def test_review_can_repair_a_disjointed_profile():
+    model = Mock()
+    correction = "I guide engineers at Example through delivery. At Studio I lead product strategy for a new platform."
+    model.with_structured_output.return_value.invoke.return_value = resume.ProfileReview(
+        supported=True, cohesive=True, correction=correction
+    )
+    material = '{"positions":{"1":{"title":"Example","lines":{"1":"Guided engineers through delivery."}},' \
+               '"2":{"title":"Studio","lines":{"1":"Led product strategy for a new platform."}}}}'
+    assert resume.reviewed_profile(model, "Example — Guided engineers through delivery and implementation. "
+                                  "Studio — Led product strategy for a new platform.", material) == correction

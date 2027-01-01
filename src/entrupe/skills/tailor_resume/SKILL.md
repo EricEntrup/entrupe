@@ -32,8 +32,7 @@ bullets and tool inventories. Keep supporting details in the experience section.
 Cover the three most recent distinct positions, or all available when fewer exist.
 Use the supplied role numbers. Aim for eight to ten bullets total, weighted toward
 the most relevant and recent work. Put the strongest bullet first in each position.
-Write 16–25 words per bullet. Describe the work, engineering decision and outcome
-where known. Adapt wording to the posting without borrowing facts from it.
+Select source lines by number only. Do not generate bullet text.
 For directors, heads, executives and people managers, rank evidence of setting
 direction, developing people, customer decisions and program delivery first.
 Then show business ownership, launch, cost controls and measurable technical
