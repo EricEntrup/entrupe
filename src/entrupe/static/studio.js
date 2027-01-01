@@ -75,11 +75,14 @@ byId("dismiss").onclick = () => {
     byId("backup-code").textContent = "";
     byId("backup").hidden = true;
 };
-byId("forgot").onclick = () => {
+function legacyRecovery() {
+    authFields("recover");
     action = "recover";
     byId("account").dataset.mode = action;
     byId("code-field").hidden = false;
     byId("credentials").elements.code.disabled = false;
+    byId("credentials").elements.password.value = "";
+    byId("credentials").elements.password.placeholder = "New password (at least 12 characters)";
     byId("heading").textContent = "Reset your password";
     byId("submit-account").textContent = "Set new password";
     byId("credentials").elements.password.autocomplete = "new-password";
@@ -89,6 +92,7 @@ byId("switch").onclick = () => {
     byId("code-field").hidden = true;
     byId("credentials").elements.code.disabled = true;
     action = action !== "login" ? "login" : "signup";
+    authFields(action);
     byId("account").dataset.mode = action;
     byId("credentials").elements.password.placeholder = action === "login" ? "Password" : "At least 12 characters";
     byId("heading").textContent = action === "login" ? "Welcome back" : "Create your AI portfolio";
@@ -96,9 +100,58 @@ byId("switch").onclick = () => {
     byId("switch").textContent = action === "login" ? "Create an account" : "Already have an account? Sign in";
     byId("credentials").elements.password.autocomplete = action === "login" ? "current-password" : "new-password";
 };
+function authFields(next) {
+    const form = byId("credentials");
+    for (const [field, visible] of Object.entries({
+        email: ["signup","forgot"].includes(next),
+        handle: ["signup","login","recover"].includes(next),
+        password: next !== "forgot", code: next === "recover"
+    })) {
+        const input = form.elements[field];
+        if (!input) continue;
+        input.disabled = !visible;
+        input.closest("label").hidden = !visible;
+    }
+    if (byId("legacy")) byId("legacy").hidden = next !== "forgot";
+    byId("notice").textContent = "";
+}
+function emailScreen(next) {
+    action = next;
+    authFields(next);
+    byId("account").dataset.mode = next;
+    byId("heading").textContent = {forgot:"Reset your password",reset:"Set a new password",verify:"Verify your email"}[next];
+    byId("submit-account").textContent = {forgot:"Send reset link",reset:"Update password",verify:"Verify email"}[next];
+    byId("switch").textContent = "Back to sign in";
+    const password = byId("credentials").elements.password;
+    password.value = "";
+    password.placeholder = next === "verify" ? "Current account password" : "At least 12 characters";
+    password.autocomplete = next === "verify" ? "current-password" : "new-password";
+}
+byId("forgot").onclick = () => {
+    if (!byId("legacy")) return legacyRecovery();
+    run(byId("forgot"), async () => {
+        const status = await api("accounts/status");
+        if (status.email_enabled) emailScreen("forgot");
+        else legacyRecovery();
+    });
+};
+if (byId("legacy")) byId("legacy").onclick = legacyRecovery;
 byId("credentials").onsubmit = event => {
     event.preventDefault();
     run(byId("submit-account"), async () => {
+        if (action === "forgot") {
+            await api("email/forgot", "POST", {email:event.target.elements.email.value});
+            byId("notice").textContent = "If this email is verified, a reset link will arrive shortly. It expires in 30 minutes.";
+            return;
+        }
+        if (action === "verify" || action === "reset") {
+            const verify = action === "verify";
+            await api("email/" + action, "POST", {token:mailToken,password:event.target.elements.password.value});
+            event.target.reset();
+            byId("switch").click();
+            byId("notice").textContent = verify ? "Email verified. Sign in to continue." : "Password updated. Sign in again.";
+            return;
+        }
         const data = await api(action === "recover" ? "recover" : "accounts/" + action,
             "POST", Object.fromEntries(new FormData(event.target)));
         if (data.code) {
@@ -108,6 +161,7 @@ byId("credentials").onsubmit = event => {
         if (action === "recover") byId("switch").click();
         else {
             edit(data);
+            if (data.verification) byId("notice").textContent = "Check your email to verify your recovery address. The link expires in 30 minutes.";
             if (mode === "account") openSettings();
         }
         event.target.reset();
@@ -309,7 +363,12 @@ async function loadNotes() {
     };
 }
 const mode = new URLSearchParams(location.search).get("mode");
-if (mode !== "signup") byId("switch").click();
+const mailToken = location.hash.slice(1);
+const redeeming = ["verify","reset"].includes(mode) && !!mailToken;
+if (redeeming) {
+    history.replaceState(null, "", "/studio?mode=login");
+    emailScreen(mode);
+} else if (mode !== "signup") byId("switch").click();
 
 function feedback(form, message, error = false) {
     const output = form.classList.contains("content") ? byId("settings-message") : form.querySelector("output");
@@ -372,11 +431,13 @@ if (preferences) {
         const modal = form.closest("dialog");
         button.onclick = () => {
             byId("settings-message").textContent = "";
+            if (form.id === "mail") loadEmail().catch(error => feedback(form,error.message,true));
             modal.showModal();
         };
         form.querySelector("[data-cancel]").onclick = () => modal.close();
         modal.onclose = () => {
-            form.reset();
+            if (form.id === "mail") form.elements.password.value = "";
+            else form.reset();
             feedback(form, "");
         };
     }
@@ -387,7 +448,30 @@ if (preferences) {
     };
 }
 
+async function loadEmail() {
+    const info = await api("email");
+    byId("mail-status").textContent = info.address || "No verified email";
+    byId("mail").elements.email.value = info.pending || info.address || "";
+    byId("send-email").textContent = info.enabled ? "Send verification" : "Save email";
+    byId("mail-help").textContent = !info.enabled
+        ? "Email delivery is not active yet. Keep your recovery code until your email is verified."
+        : info.pending ? "Pending verification: " + info.pending + ". Open Manage email to resend the link."
+        : info.address ? "Password reset links go to your verified email." : "Add and verify your email to receive password reset links.";
+}
+if (byId("mail")) byId("mail").onsubmit = event => {
+    event.preventDefault();
+    const form = event.target;
+    run(byId("send-email"), async () => {
+        try {
+            const result = await api("email", "POST", Object.fromEntries(new FormData(form)));
+            form.closest("dialog").close();
+            await loadEmail();
+            byId("settings-message").textContent = result.enabled ? "Check your inbox for a verification link." : "Address saved for verification.";
+        } catch (error) { feedback(form, error.message, true); }
+    });
+};
 function openSettings() {
+    if (byId("mail")) loadEmail().catch(error => { byId("mail-status").textContent = error.message; });
     if (preferences) {
         selectPane("Account");
         preferences.showModal();
@@ -413,7 +497,8 @@ if (byId("manage-profile")) byId("manage-profile").onclick = () => {
     byId("settings").hidden = false;
     view("public");
 };
-api("me").then(data => {
+if (redeeming) show("account");
+else api("me").then(data => {
     edit(data);
     if (mode === "account") openSettings();
 }).catch(() => show("account"));
