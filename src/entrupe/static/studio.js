@@ -30,7 +30,11 @@ function run(button, task) {
 }
 
 function edit(data) {
+    const firstVisit = !current;
     current = data;
+    if (firstVisit && byId("tabs")) loadNotes().catch(error => {
+        byId("notice").textContent = error.message;
+    });
     show("editor");
     byId("logout").hidden = false;
     for (const field of ["name", "headline", "bio", "github", "linkedin"]) {
@@ -108,4 +112,179 @@ byId("profile").onsubmit = event => { event.preventDefault(); saveProfile(true);
 byId("draft").onclick = () => saveProfile(false);
 byId("preview-profile").onclick = () => display(fields());
 byId("back").onclick = () => show("editor");
+
+
+let notes;
+const raw = byId("raw");
+const knowledge = byId("knowledge");
+const background = byId("profile").elements.bio;
+
+function view(id) {
+    for (const tab of document.querySelectorAll("#tabs button")) {
+        tab.setAttribute("aria-pressed", String(tab.dataset.view === id));
+    }
+    byId("workspace").hidden = id === "public";
+    byId("profile").hidden = id !== "public";
+    for (const name of ["source", "notes", "inbox"]) byId(name).hidden = name !== id;
+    byId("original").textContent = raw.value || "No source uploaded.";
+    byId("notice").textContent = "";
+    if (id === "inbox") renderQuestions();
+}
+
+function dirty() {
+    byId("saved").textContent = "Unsaved changes";
+}
+
+async function saveNotes() {
+    notes.source = raw.value;
+    notes.text = knowledge.value;
+    const saved = await api("studio/notes", "PUT", notes);
+    notes.revision = saved.revision;
+    byId("saved").textContent = "Saved privately";
+}
+
+function task(work) {
+    const workspace = byId("workspace");
+    workspace.inert = true;
+    byId("tabs").inert = true;
+    byId("notice").textContent = "";
+    byId("saved").textContent = "Working…";
+    work().catch(error => {
+        dirty();
+        byId("notice").textContent = error.message;
+    }).finally(() => {
+        workspace.inert = false;
+        byId("tabs").inert = false;
+    });
+}
+
+function countQuestions() {
+    const count = notes.questions.filter(q => q.status === "open").length;
+    byId("count").hidden = !count;
+    byId("count").textContent = count;
+}
+
+function renderQuestions() {
+    countQuestions();
+    const list = byId("questions");
+    list.replaceChildren();
+    if (!notes.questions.length) list.textContent = "Build a draft in Sources to get your first questions.";
+    for (const q of notes.questions) {
+        const card = document.createElement("article");
+        const label = document.createElement("label");
+        label.textContent = q.question;
+        const input = document.createElement("textarea");
+        input.maxLength = 2000;
+        input.rows = 3;
+        input.value = q.answer;
+        input.oninput = () => { q.answer = input.value; dirty(); };
+        label.append(input);
+        card.append(label);
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        function button(title, fn) {
+            const el = document.createElement("button");
+            el.textContent = title;
+            el.onclick = fn;
+            actions.append(el);
+        }
+        if (q.status === "open") {
+            const roles = document.createElement("select");
+            roles.setAttribute("aria-label", "Add answer to");
+            const headings = [...knowledge.value.matchAll(/^### (.+)$/gm)];
+            for (const heading of headings) {
+                if (/education|technical expertise/i.test(heading[1])) continue;
+                roles.add(new Option(heading[1], String(heading.index + heading[0].length)));
+            }
+            roles.add(new Option("Additional experience", "end"));
+            actions.append(roles);
+            button("Add to knowledge", () => {
+                const fact = input.value.trim().replace(/\s+/g, " ");
+                if (!fact) return input.focus();
+                const text = knowledge.value;
+                const pos = Number(roles.value);
+                const next = roles.value === "end"
+                    ? text + "\n\n## Additional experience\n- " + fact
+                    : text.slice(0, pos) + "\n- " + fact + text.slice(pos);
+                if (next.length > knowledge.maxLength) {
+                    byId("notice").textContent = "Shorten your knowledge before adding this answer.";
+                    return;
+                }
+                knowledge.value = next;
+                q.status = "included";
+                renderQuestions();
+                task(saveNotes);
+            });
+            button("Skip", () => { q.status = "skipped"; renderQuestions(); task(saveNotes); });
+        } else {
+            input.readOnly = true;
+            if (q.status === "included") actions.textContent = "Added · Edit in Knowledge";
+            else button("Reopen", () => { q.status = "open"; renderQuestions(); task(saveNotes); });
+        }
+        card.append(actions);
+        list.append(card);
+    }
+}
+
+async function loadNotes() {
+    notes = await api("studio/notes");
+    raw.value = notes.source;
+    knowledge.value = notes.text;
+    byId("filename").textContent = notes.filename;
+    countQuestions();
+    for (const tab of document.querySelectorAll("#tabs button")) {
+        tab.onclick = () => view(tab.dataset.view);
+    }
+    view(notes.revision ? "notes" : "source");
+    byId("workspace").oninput = dirty;
+    byId("save-notes").onclick = () => task(saveNotes);
+    byId("use-current").onclick = () => {
+        if (raw.value && !confirm("Replace the source text with your current background?")) return;
+        raw.value = background.value;
+        notes.filename = byId("filename").textContent = "Current portfolio";
+        dirty();
+    };
+    byId("upload").onchange = event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (file.size > 5000000) {
+            byId("notice").textContent = "Choose a file under 5 MB.";
+            return;
+        }
+        task(async () => {
+            const res = await fetch("/api/studio/extract?filename=" + encodeURIComponent(file.name), {
+                method: "POST", body: file, headers: {"Content-Type": "application/octet-stream"}
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.detail);
+            raw.value = result.source;
+            notes.filename = byId("filename").textContent = file.name;
+            dirty();
+        });
+    };
+    byId("build").onclick = () => {
+        if (notes.revision && (knowledge.value || notes.questions.length) &&
+            !confirm("Replace your private knowledge and questions with a new draft? Your public portfolio stays as it is.")) return;
+        task(async () => {
+            byId("saved").textContent = "Organizing your experience…";
+            const proposed = await api("studio/organize", "POST", {...notes, source: raw.value});
+            knowledge.value = proposed.text;
+            notes.questions = proposed.questions;
+            countQuestions();
+            view("notes");
+            await saveNotes();
+        });
+    };
+    byId("apply").onclick = () => {
+        if (!knowledge.value.trim()) return knowledge.focus();
+        if (background.value && background.value !== knowledge.value &&
+            !confirm("Replace the background in your editor with these reviewed notes?")) return;
+        task(async () => {
+            await saveNotes();
+            background.value = knowledge.value;
+            view("public");
+            byId("notice").textContent = "Review your background below, then publish when ready.";
+        });
+    };
+}
 api("me").then(edit).catch(() => show("account"));
