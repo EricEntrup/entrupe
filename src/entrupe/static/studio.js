@@ -60,6 +60,7 @@ function edit(data) {
     }
     updateAccount(data);
     updateSyncNotice();
+    updateSourceManagers();
 }
 
 function updateAccount(data) {
@@ -240,6 +241,50 @@ const raw = byId("raw");
 const knowledge = byId("knowledge");
 const background = byId("profile").elements.bio;
 
+function updateSourceManagers() {
+    const filename = notes?.filename || "";
+    const count = ["github", "linkedin"].filter(name => byId("profile").elements[name].value.trim()).length;
+    const statuses = {
+        document: filename && filename !== "Current portfolio" ? filename : "Not added",
+        text: raw.value.trim() ? "Ready to review" : "Not added",
+        links: count ? count + (count === 1 ? " link" : " links") : "Not added"
+    };
+    document.querySelectorAll("[data-source-status]").forEach(node => {
+        const text = statuses[node.dataset.sourceStatus];
+        node.textContent = text;
+        node.title = text;
+        node.dataset.added = String(text !== "Not added");
+    });
+}
+
+function setupSourceManagers() {
+    const template = byId("source-manager-template");
+    for (const host of document.querySelectorAll("[data-source-manager]")) {
+        host.append(template.content.cloneNode(true));
+        host.addEventListener("click", event => {
+            const action = event.target.closest("[data-source-action]")?.dataset.sourceAction;
+            if (!action) return;
+            if (!notes) {
+                byId("settings-message").textContent = "Sources are still loading. Try again in a moment.";
+                byId("notice").textContent = "Sources are still loading. Try again in a moment.";
+                return;
+            }
+            host.querySelector(".source-menu").open = false;
+            if (byId("preferences").open) byId("preferences").close();
+            show("editor");
+            view(action === "links" ? "public" : "source");
+            if (action === "upload") byId("upload").click();
+            else if (action === "paste") raw.focus();
+            else if (action === "current") byId("use-current").click();
+            else if (action === "links") byId("profile").elements.github.focus();
+        });
+    }
+    byId("profile").addEventListener("input", updateSourceManagers);
+    updateSourceManagers();
+}
+setupSourceManagers();
+
+
 function view(id) {
     for (const tab of document.querySelectorAll("#tabs button")) {
         tab.setAttribute("aria-pressed", String(tab.dataset.view === id));
@@ -265,6 +310,7 @@ background.addEventListener("input", updateSyncNotice);
 
 function dirty() {
     byId("saved").textContent = "Unsaved changes";
+    updateSourceManagers();
 }
 
 async function saveNotes() {
@@ -363,6 +409,7 @@ async function loadNotes() {
     raw.value = notes.source;
     knowledge.value = notes.text;
     byId("filename").textContent = notes.filename;
+    updateSourceManagers();
     countQuestions();
     for (const tab of document.querySelectorAll("#tabs button")) {
         tab.onclick = () => view(tab.dataset.view);
@@ -494,6 +541,7 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
 const preferences = byId("preferences");
 function selectPane(name) {
     preferences.scrollTop=0;
+    if (name === "Sources") updateSourceManagers();
     if (["Plan","Usage"].includes(name)) loadPlan().catch(e=>{byId("settings-message").textContent=e.message;});
     byId("settings-message").textContent = "";
     for (const button of preferences.querySelectorAll("[data-pane]")) {

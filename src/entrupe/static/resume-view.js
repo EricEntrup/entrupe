@@ -1,8 +1,8 @@
 const preview = document.querySelector("#preview");
 const sheet = document.querySelector("#sheet");
 const printResume = document.querySelector("#print-resume");
-function previewResume(data,currentProfile) {
-    preview.classList.remove("mobile-ready");
+function populateResumeSheet(sheet,data,currentProfile) {
+    const document = sheet.ownerDocument;
     sheet.replaceChildren();
     sheet.style.lineHeight = "1.4";
     function line(tag, value) {
@@ -57,6 +57,11 @@ function previewResume(data,currentProfile) {
         section("Education", "M2 9l10-5 10 5-10 5z M6 11v6q6 5 12 0v-6 M22 9v9");
         for (const degree of data.degrees) line("p", degree);
     }
+}
+
+function previewResume(data,currentProfile) {
+    preview.classList.remove("mobile-ready");
+    populateResumeSheet(sheet,data,currentProfile);
     preview.showModal();
     // Preserve the first accomplishment for each position when fitting one page.
     const lists = [...sheet.querySelectorAll("ul")];
@@ -95,7 +100,8 @@ function previewResume(data,currentProfile) {
     preview.scrollTop = 0;
 }
 
-const resumeStyle = document.createElement("style");
+function installResumeStyle(targetDocument) {
+const resumeStyle = targetDocument.createElement("style");
 resumeStyle.textContent = `
 #sheet { print-color-adjust: exact; -webkit-print-color-adjust: exact; color:#191d1c; }
 #sheet header { display:grid; grid-template-columns: minmax(0,1fr) auto;
@@ -117,7 +123,9 @@ resumeStyle.textContent = `
 #sheet li::marker { color:#087f73; }
 #sheet ul { margin:.25em 0; padding-left:1.3em; }
 `;
-document.head.append(resumeStyle);
+targetDocument.head.append(resumeStyle);
+}
+if (sheet) installResumeStyle(document);
 
-printResume.onclick = () => window.print();
-document.querySelector("#close-preview").onclick = () => preview.close();
+if (printResume) printResume.onclick = () => window.print();
+if (preview) document.querySelector("#close-preview").onclick = () => preview.close();

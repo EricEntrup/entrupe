@@ -46,3 +46,27 @@ main:has(#editor:not([hidden])) { width:min(800px,92%); margin-top:2vh; }
 #workspace select { max-width:100%; padding:9px; border:1px solid #dce2e2; border-radius:8px; }
 #notice:not(:empty) { position:sticky; bottom:12px; background:#fff8ee; padding:12px; border-radius:10px; }
 @media(max-width:540px){#tabs button { font-size:14px; padding:9px 5px; } #workspace button { margin:4px 0; }}
+
+/* Shared source manager, rendered in Studio Sources and Settings → Sources. */
+.source-manager { display:grid; gap:10px; margin:16px 0 20px; }
+.source-manager-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.source-manager-toolbar > strong { font-size:14px; color:#283b34; }
+.source-manager .source-menu, #workspace .source-manager .source-menu { position:relative; padding:0; margin:0; border:0; background:transparent; }
+.source-menu-toggle { list-style:none; display:inline-flex; align-items:center; gap:8px; background:#171717; color:#fff; border-radius:8px; padding:9px 13px; font-size:13px; font-weight:600; white-space:nowrap; }
+.source-menu-toggle::-webkit-details-marker { display:none; }
+.source-menu-toggle::after { content:"+"; font-size:16px; line-height:1; }
+.source-menu-options { position:absolute; right:0; top:calc(100% + 6px); z-index:3; width:min(235px,75vw); border:1px solid #dce6e2; background:#fff; border-radius:10px; padding:6px; box-shadow:0 8px 26px #173c3222; }
+.source-menu-options button, #preferences .source-menu-options button { display:flex; align-items:center; gap:9px; background:white; border:0; border-radius:6px; width:100%; text-align:left; padding:8px; margin:0; font-size:13px; color:#253d35; }
+.source-menu-options button:hover, #preferences .source-menu-options button:hover { background:#edf7f3; }
+.source-icon { display:grid; place-items:center; width:33px; height:33px; border-radius:7px; flex:none; color:#08796e; background:#edf6f2; font-size:11px; font-weight:700; }
+.source-menu-options .source-icon { width:27px; height:27px; font-size:10px; }
+.source-card { display:grid; grid-template-columns:36px minmax(0,1fr) minmax(0,96px) auto; align-items:center; gap:11px; padding:13px; background:white; border:1px solid #e0e8e4; border-radius:10px; }
+.source-card-info { min-width:0; }
+.source-card-info strong { font-size:14px; font-weight:600; color:#202423; }
+.source-card-info p,#preferences .source-card-info p { font-size:12px; line-height:1.4; color:#68736e; margin:3px 0 0; font-weight:400; }
+.source-state { font-size:12px; border-radius:5px; background:#f2f4f3; color:#65716c; padding:4px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; }
+.source-state[data-added=true] { background:#eaf6f0; color:#08796e; }
+.source-card button,#preferences .source-card button { margin:0; padding:6px 10px; font-size:12px; border-radius:7px; font-weight:600; }
+@media(max-width:530px) { .source-card { grid-template-columns:33px minmax(0,1fr) auto; gap:8px; padding:10px; }
+  .source-state { grid-column:2; justify-self:start; max-width:100%; }
+  .source-card button,#preferences .source-card button { grid-column:3; grid-row:1 / span 2; } }
