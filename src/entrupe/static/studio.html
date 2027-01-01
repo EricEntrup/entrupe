@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
 <link rel="stylesheet" href="/static/studio.css?v=knowledge1">
-<script defer src="/static/studio.js?v=account2"></script>
+<script defer src="/static/studio.js?v=account3"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -13,6 +13,15 @@
 #settings-panel .actions { margin-top:24px; }
 #settings-panel a { padding:10px; }
 header .actions button { padding:8px 12px; font-size:14px; }
+#settings-panel details,#settings-panel #privacy {border-top:1px solid #dde6e4;margin-top:20px;padding-top:20px}
+#settings-panel summary,#settings-panel h2 {font-size:17px;font-weight:600;margin:0}
+#settings-panel summary {cursor:pointer}
+#settings-panel label {display:block;margin:14px 0}
+#settings-panel input[type=checkbox] {display:inline-block;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0;accent-color:#08776d}
+#settings-panel p {font-size:14px;line-height:1.5}
+#settings-panel output {display:block;margin-top:10px;color:#08665e}
+#settings-panel output.error,#settings-panel .danger summary {color:#ab3232}
+#settings-panel .danger button {background:#a32828;color:white}
 </style>
 </head>
 <body>
@@ -24,9 +33,34 @@ header .actions button { padding:8px 12px; font-size:14px; }
 <small>Account</small>
 <h1 id="account-name"></h1>
 <p>Portfolio visibility · <strong id="visibility"></strong></p>
-<p>Manage your display name, headline, professional links and visibility in the portfolio editor.</p>
+
 <div class="actions"><button class="primary" id="manage-profile">Manage portfolio</button>
 <a id="public-link" hidden target="_blank" rel="noopener">View public page ↗</a></div>
+<form id="privacy">
+<h2>Privacy</h2>
+<fieldset disabled style="border:0;padding:0;margin:0">
+<label><input type="checkbox" name="published">Publish my saved portfolio</label>
+<p>Turn this off to make your page and chat private. Changes in the portfolio editor must be saved separately.</p>
+<label><input type="checkbox" name="links">Show GitHub and LinkedIn links</label>
+<label><input type="checkbox" name="downloads">Allow downloads of my experience text</label>
+<p>Public chat can still quote your experience and generate résumés. Remove sensitive details and links from the text before publishing.</p>
+<button>Save privacy settings</button>
+</fieldset><output role="status"></output></form>
+<details><summary>Change username</summary>
+<form id="username">
+<p>This changes your sign-in and public URL. Your old link may be claimed by someone else.</p>
+<label>New username<input name="username" required pattern="[a-z][a-z0-9\-]{2,29}" autocomplete="username" maxlength="30"></label>
+<p>Use 3–30 lowercase letters, numbers or hyphens. Start with a letter.</p>
+<label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button>Change username</button><output role="status"></output></form></details>
+<details><summary>Change password</summary>
+<form id="password"><label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+<label>New password (at least 12 characters)<input type="password" name="new_password" autocomplete="new-password" required minlength="12" maxlength="256"></label>
+<label>Confirm new password<input type="password" name="repeat" autocomplete="new-password" required></label>
+<button>Update password</button><output role="status"></output></form></details>
+<details class="danger"><summary>Delete account</summary>
+<form id="delete"><p>This permanently deletes your portfolio, Studio notes, and account. Your public link may be reused.</p>
+<label>Type your username without @ to confirm<input name="confirmation" autocomplete="off" required></label>
+<label>Current password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button>Delete account permanently</button><output role="status"></output></form></details>
 </section>
 <section id="account" data-mode="signup" hidden>
 <small>Portfolio studio</small>
