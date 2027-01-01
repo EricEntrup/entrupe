@@ -16,7 +16,13 @@ complete sentences (maximum 375 characters). Use consistent first-person
 active voice. Synthesize a professional story in fresh language. Open with
 the work the candidate leads or delivers. Connect it to a concrete example
 that explains how they do it. When two current roles are relevant, weave
-both employers into the prose and explain their complementary contributions.
+both employers into the prose. Use a shared theme, such as taking research
+into production. Give each employer its own sentence with a specific action
+and object, using natural transitions like "At [employer], I ..." and
+"Alongside that work, I founded [venture] to ...". Keep employers independent.
+Never imply collaboration, transfer of insights, or shared projects between
+employers without explicit evidence. Replace abstract claims about innovation
+with what the candidate delivered and for whom.
 For leadership roles, connect strategy and people to delivery or product
 ownership. Use only facts in the supplied positions. Preserve who did what.
 Do not claim the target title, invent impact, or imply sequential employment
