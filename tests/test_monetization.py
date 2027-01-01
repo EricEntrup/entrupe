@@ -262,7 +262,13 @@ def test_private_career_tools(client, monkeypatch):
         monkeypatch.setenv("COMPLIMENTARY_PRO_MEMBER_ID", usage.member(db, "demo")["id"])
     assert client.post(endpoint, json=dict(payload, kind="coach")).status_code == 502
     response.text = "Review your API metrics."
-    for kind in ("coach", "fit", "interview"):
+    from entrupe.career import JobFit
+    fit = JobFit(evidence=["Built a Python API", "Owned a $3M budget"], required=[],
+                 preferred=["Cloud budget ownership"], unspecified=[], next_steps=[])
+    model.with_structured_output = lambda *a, **kw: SimpleNamespace(invoke=lambda _: fit)
+    result = client.post(endpoint, json=dict(payload, kind="fit")).json()["response"]
+    assert "Built a Python API" in result and "$3M" not in result and "Preferred" in result
+    for kind in ("coach", "interview"):
         assert client.post(endpoint, json=dict(payload, kind=kind)).json()["response"] == response.text
     draft = client.post(endpoint, json=dict(payload, kind="resume", name="Test Person"))
     assert draft.json()["resume"]["name"] == "Test Person"
