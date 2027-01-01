@@ -106,12 +106,14 @@ def leadership_priority(line: str) -> int:
 
 
 class ProfileReview(BaseModel):
+    redundant: list[Highlight] = Field(default_factory=list, description=(
+        "Role and source_line pairs already conveyed in the final paragraph, including paraphrases"))
     correction: str = Field(default="", description="Corrected paragraph if the original fails, otherwise empty")
     supported: bool = Field(description="Every claim and attribution follows from the listed positions")
     cohesive: bool = Field(description="One connected narrative, not a pasted list of statements")
 
 
-def reviewed_profile(model, profile, material):
+def reviewed_profile(model, profile, material, redundant=None):
     """Check the proposed narrative independently, without sharing the job posting."""
     text = " ".join(profile.split())
     if len(text.split()) < 15:
@@ -137,7 +139,10 @@ def reviewed_profile(model, profile, material):
              "Name the two most recent employers when available, each in its own sentence. Connect "
              "them through what the candidate does, without claiming they shared work. Check the "
              "final corrected paragraph before marking supported and cohesive. Leave correction "
-             "empty if the original is acceptable. Set both flags for the FINAL version."),
+             "empty if the original is acceptable. Set both flags for the FINAL version. "
+             "Compare every source line with that version. Return redundant references for lines "
+             "that repeat its main claim, even in different words. Keep evidence that adds a "
+             "distinct result, decision, metric or method. Sharing a topic alone is not repetition."),
             ("human", json.dumps({"profile": text, "positions": positions})),
         ])
     except (ValidationError, OutputParserException, APIError, TimeoutError):
@@ -146,8 +151,27 @@ def reviewed_profile(model, profile, material):
         final = " ".join(review.correction.split()) or text
         if (15 <= len(final.split()) and len(final) <= 380 and final.endswith((".", "!", "?"))
                 and not set(re.findall(figures, final)) - set(re.findall(figures, evidence))):
+            if redundant is not None:
+                for ref in review.redundant:
+                    job = positions.get(str(ref.role))
+                    if job and str(ref.source_line) in job["lines"]:
+                        redundant.add((ref.role, job["lines"][str(ref.source_line)]))
             return final
     return None
+
+
+def repeats_profile(line, profile):
+    """Catch near-copies even when the reviewer misses a source reference."""
+    def terms(value):
+        return set(re.findall(r"\b\w{3,}\b", value.lower())) - {
+            "the", "and", "from", "with", "for", "that", "into", "through", "our", "their",
+        }
+
+    words = terms(line)
+    return line.casefold().rstrip(".") in profile.casefold() or (
+        len(words) >= 5 and len(words & terms(profile)) >= 0.72 * len(words)
+        and not (set(re.findall(r"\d+", line)) - set(re.findall(r"\d+", profile)))
+    )
 
 
 def evidence_profile(experience, leadership=False):
@@ -246,6 +270,8 @@ def tailor(posting: str, candidate: dict | None = None):
         messages.append(("system", f"Include roles {missing}. Aim for 9 distinct source lines across all roles."))
 
     leadership = leadership_role(draft.target)
+    redundant = set()
+    profile = reviewed_profile(model, draft.profile, material, redundant)
     experience = []
     for number, (title, body) in history.items():
         bullets = verified[number]
@@ -255,13 +281,19 @@ def tailor(posting: str, candidate: dict | None = None):
         if bullets:
             if leadership:
                 bullets.sort(key=leadership_priority, reverse=True)
-            experience.append({"title": title, "bullets": bullets[:10]})
+            experience.append({"title": title, "bullets": bullets})
     if not experience:
         raise HTTPException(422, "No experience could be verified for this role. Try a fuller posting.")
+    profile = profile or evidence_profile(experience, leadership)
+    for number, job in enumerate(experience, 1):
+        distinct = [line for line in job["bullets"] if (number, line) not in redundant
+                    and not repeats_profile(line, profile)]
+        # Keep the sole evidence for a sparse role if there is no alternative.
+        job["bullets"] = (distinct or job["bullets"][:1])[:10]
     return {
         "name": candidate["name"] if candidate else source.splitlines()[0].lstrip("# "),
         "target": draft.target,
-        "profile": reviewed_profile(model, draft.profile, material) or evidence_profile(experience, leadership),
+        "profile": profile,
         "experience": experience,
         "skills": [skill for skill in draft.skills if skill in skills or (not skills and skill in source)],
         "degrees": degrees,
