@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
-<link rel="stylesheet" href="/static/studio.css?v=links9">
-<script defer src="/static/studio.js?v=links9"></script>
+<link rel="stylesheet" href="/static/studio.css?v=knowledge1">
+<script defer src="/static/studio.js?v=knowledge1"></script>
 </head>
 <body>
 <header><a href="/">entrupe<span>.</span></a><button id="logout" hidden>Sign out</button></header>
@@ -29,13 +29,45 @@
 <section id="editor" hidden>
 <small id="state"></small>
 <h1>Your portfolio</h1>
+<nav id="tabs" aria-label="Studio">
+<button data-view="source">Sources</button>
+<button data-view="notes">Knowledge</button>
+<button data-view="inbox">Questions <span id="count" hidden></span></button>
+<button data-view="public">Portfolio</button>
+</nav>
+<div id="workspace" hidden>
+<div id="source">
+<h2>Start with your résumé</h2>
+<p>Upload a PDF, Word document (.docx), Markdown or text file up to 5 MB, or paste your experience below.</p>
+<input id="upload" type="file" aria-label="Upload résumé" accept=".pdf,.docx,.md,.markdown,.txt">
+<label>Review source text<textarea id="raw" rows="10" maxlength="32000" placeholder="Paste your professional background here"></textarea></label>
+<p id="filename"></p>
+<p>Remove private details before continuing. Build draft sends this text to OpenRouter and creates a private proposal. Only the extracted text is saved.</p>
+<button id="build" class="primary">Build draft</button>
+<button id="use-current">Use current background</button>
+</div>
+<div id="notes" hidden>
+<h2>Review your knowledge</h2>
+<p>Check roles, dates, and accomplishments against the original. Edit the text directly. Keep each position under a heading like <code>### Engineer — Company (2020–2024)</code>.</p>
+<details><summary>Compare with source</summary><pre id="original"></pre></details>
+<label>Private career notes<textarea id="knowledge" rows="16" maxlength="24000"></textarea></label>
+<button class="primary" id="apply">Use in portfolio</button>
+<p>This copies your reviewed notes to the portfolio editor. Publish there to update public answers and tailored résumés.</p>
+</div>
+<div id="inbox" hidden>
+<h2>Questions for you</h2>
+<p>Answer whenever you’re ready. Write each response as a standalone fact. Add it to the relevant role, then review it in Knowledge.</p>
+<div id="questions"></div>
+</div>
+<div class="actions" id="private-actions"><button id="save-notes">Save privately</button><span id="saved" role="status"></span></div>
+</div>
 <form id="profile">
 <label>Display name<input name="name" maxlength="80" placeholder="Alex Chen"></label>
 <label>Professional headline<input name="headline" maxlength="120" placeholder="Machine learning engineer"></label>
 <label>GitHub profile (optional)<input name="github" maxlength="100" placeholder="https://github.com/username"></label>
 <label>LinkedIn profile (optional)<input name="linkedin" maxlength="160" placeholder="https://www.linkedin.com/in/username"></label>
-<label>Professional background<textarea name="bio" maxlength="8000" rows="9" placeholder="Paste your résumé and add projects, technical decisions, and accomplishments you want visitors to explore."></textarea></label>
-<p>Publishing shares your profile and links with anyone who has your link. Questions and published profile text go to OpenRouter. Remove private details first.</p>
+<label>Professional background<textarea name="bio" maxlength="24000" rows="9" placeholder="Paste your résumé and add projects, technical decisions, and accomplishments you want visitors to explore."></textarea></label>
+<p>Chat and tailored résumés use this background. Publishing shares your profile and links with anyone who has your link. Questions and published profile text go to OpenRouter. Remove private details first.</p>
 <div class="actions"><button class="primary" id="publish">Publish</button>
 <button type="button" id="draft">Save draft</button>
 <button type="button" id="preview-profile">Preview</button></div>
@@ -43,7 +75,7 @@
 </form>
 </section>
 <section id="visitor" hidden>
-<button id="back" hidden>← Back to editor</button>
+<button id="back">← Back to editor</button>
 <iframe id="portfolio-preview" title="Portfolio preview"></iframe>
 </section>
 <p role="status" id="notice"></p>
