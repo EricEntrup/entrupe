@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
-<link rel="stylesheet" href="/static/studio.css?v=settings3">
+<link rel="stylesheet" href="/static/studio.css?v=settings4">
 <script defer src="/static/resume-view.js?v=shared1"></script>
-<script defer src="/static/studio.js?v=settings3"></script>
+<script defer src="/static/studio.js?v=settings4"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -212,15 +212,16 @@ body:has(dialog[open]) {overflow:hidden}
 </fieldset><output role="status"></output></form></div>
 <div id="Security" hidden><h2>Security</h2>
 <div class="row"><div>Password<p>Use a unique password with at least 12 characters.</p></div><button data-edit="password">Change password</button></div>
+<button id="set-password" type="button" hidden>Email me a password setup link</button>
 <div class="row"><div>Account email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
 <p id="mail-help"></p>
 <h3>Sign-in methods</h3>
 <p id="connect-hint">Verify your email to link another sign-in method.</p>
 <div id="connected" hidden>
-<p id="connected-list"></p>
+<ul id="connected-list" aria-label="Linked sign-in methods"></ul>
 <p id="provider-help">Use your verified account email when linking another provider.</p>
 <div id="connect-options"></div>
-<button id="set-password" type="button">Send password setup link</button>
+
 </div></div>
 <div id="Sources" hidden><h2>Sources</h2><div data-source-manager></div><p>Studio saves extracted text, not the original file. Review your Knowledge before publishing.</p></div>
 
@@ -360,7 +361,7 @@ body:has(dialog[open]) {overflow:hidden}
 <template id="source-manager-template">
   <div class="source-manager">
     <div class="source-manager-toolbar">
-      <strong>Source status</strong>
+      <strong>Available sources</strong>
       <details class="source-menu">
         <summary class="source-menu-toggle">Add source</summary>
         <div class="source-menu-options">

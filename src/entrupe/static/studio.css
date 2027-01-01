@@ -81,7 +81,20 @@ header .actions :is(#settings, #logout) { display:inline-flex; align-items:cente
 #preferences #brand-form label { margin:0; }
 #preferences #brand-form button { margin-top:10px; }
 #preferences #connected { margin-top:8px; }
-#preferences #set-password { margin-top:10px; }
+#preferences #set-password {
+  display:block; margin:-8px 0 18px; padding:0; border:0;
+  color:#08796e; font-size:13px; background:transparent; text-align:left;
+}
+#preferences #set-password:hover { text-decoration:underline; }
+#connected-list { display:flex; gap:8px; padding:0; margin:12px 0; flex-wrap:wrap; list-style:none; }
+#connected-list li {
+  display:flex; align-items:center; gap:6px; color:#08685f; font-size:13px;
+  border-radius:8px; padding:6px 10px; background:#edf6f2;
+}
+#connected-list li::before {
+  content:""; width:8px; height:4px; border:solid currentColor;
+  border-width:0 0 1.5px 1.5px; transform:translateY(-1px) rotate(-45deg);
+}
 #preferences #Plan > a { display:inline-block; margin:8px 0; }
 #preferences #Plan label { border-top:1px solid #e7eae9; padding-top:16px; }
 #preferences #Plan #copy-referral { margin:5px 0; }
@@ -100,6 +113,7 @@ header .actions :is(#settings, #logout) { display:inline-flex; align-items:cente
 }
 @media(max-width:680px) {
   #preferences .side nav { gap:3px; }
+  #preferences #set-password { margin:-12px 0 8px; }
   #preferences .side nav button { min-height:44px; margin:0; }
   #preferences .content .row button { min-height:44px; }
   #preferences .source-menu-toggle { min-height:44px; }

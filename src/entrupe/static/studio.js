@@ -249,7 +249,7 @@ function updateSourceManagers() {
     });
     const statuses = {
         document: filename && filename !== "Current portfolio" ? filename : "Not added",
-        text: raw.value.trim() ? "Ready to review" : "Not added",
+        text: raw.value.trim() ? "Ready" : "Not added",
         links: count ? count + (count === 1 ? " link" : " links") : "Not added"
     };
     document.querySelectorAll("[data-source-status]").forEach(node => {
@@ -607,7 +607,12 @@ async function loadEmail() {
     byId("connected").hidden = !info.address || !(linked.length || providers.length);
     byId("connect-hint").hidden = !byId("connected").hidden;
     byId("connect-hint").textContent = info.address ? "You sign in with your email and password." : "Verify your email to link another sign-in method.";
-    byId("connected-list").textContent = "Linked: " + ["Email", ...linked.map(name => providerNames[name])].join(" · ");
+    const methods = ["Email", ...linked.map(name => providerNames[name])];
+    byId("connected-list").replaceChildren(...methods.map(name => {
+        const item = document.createElement("li");
+        item.textContent = name;
+        return item;
+    }));
     const options = byId("connect-options");
     options.replaceChildren();
     byId("provider-help").hidden = providers.every(name => linked.includes(name));
@@ -618,7 +623,7 @@ async function loadEmail() {
         options.append(link);
     }
     const setup = byId("set-password");
-    setup.hidden = !linked.length;
+    setup.hidden = !linked.length || !info.enabled || !info.address;
     setup.onclick = async () => {
         setup.disabled = true;
         try {
@@ -652,7 +657,10 @@ function openSettings() {
     byId("copy-referral").disabled = true;
     byId("brand-form").hidden = true;
     byId("offers").replaceChildren();
-    if (byId("mail")) loadEmail().catch(error => { byId("mail-status").textContent = error.message; });
+    if (byId("mail")) loadEmail().catch(error => {
+        byId("mail-status").textContent = error.message;
+        byId("connect-hint").textContent = "Could not load linked sign-in methods.";
+    });
     if (preferences) {
         selectPane("Account");
         preferences.showModal();
@@ -677,6 +685,7 @@ if (byId("manage-profile")) byId("manage-profile").onclick = () => {
     show("editor");
     byId("settings").hidden = false;
     view("public");
+    byId("profile").elements.name.focus();
 };
 if (redeeming) show("account");
 else api("me").then(data => {
