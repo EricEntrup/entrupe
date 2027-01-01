@@ -18,6 +18,13 @@ Use the supplied role numbers. Aim for eight to ten bullets total, weighted towa
 the most relevant and recent work. Put the strongest bullet first in each position.
 Write 16–25 words per bullet. Describe the work, engineering decision and outcome
 where known. Adapt wording to the posting without borrowing facts from it.
+For directors, heads, executives and people managers, rank evidence of setting
+direction, developing people, customer decisions and program delivery first.
+Then show business ownership, launch, cost controls and measurable technical
+scale. Prefer one specific scale example over lists of tools. Preserve concurrent
+roles. Never infer direct reports, budgets, revenue or promotions from a title.
+For individual contributors, lead with relevant hands-on accomplishments even
+if the posting mentions reporting to a director. Return the actual position title.
 For distributed systems and agent roles, prioritize scale, orchestration, retrieval,
 evaluation and deployment over vision details when the source supports them.
 For each bullet return the supporting source_line number within that role.

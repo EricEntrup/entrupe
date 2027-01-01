@@ -78,13 +78,52 @@ def normalize_roles(source: str) -> str:
     )
 
 
-def evidence_profile(experience):
+LEADERSHIP_TITLE = re.compile(
+    r"\b(?:director|head of|vice president|[es]?vp|chief .{1,35} officer|cto|cio|ceo|"
+    r"engineering manager|(?:ai|ml|research|data science|machine learning) manager)\b", re.I
+)
+
+
+def leadership_role(title: str) -> bool:
+    # Match the target title, never reporting relationships in the job description.
+    title = re.split(r"\breport(?:s|ing)? to\b", title, flags=re.I)[0]
+    return bool(LEADERSHIP_TITLE.search(title)) and not re.search(
+        r"\b(?:assistant to|office of|individual contributor)\b", title, re.I
+    )
+
+
+def leadership_priority(line: str) -> int:
+    """Preserve model relevance within each tier of verified evidence."""
+    if re.search(r"\b(?:strategy|roadmap)\b", line, re.I) and re.search(
+        r"\b(?:lead|led|guided|set|owned|directed)\b", line, re.I
+    ):
+        return 4
+    if len(line) <= 235 and re.search(r"\b(?:led|lead|directed|managed|owned|oversaw|guided|drove|set)\b", line, re.I) and re.search(
+        r"\b(?:strategy|programs?|teams?|roadmap|portfolio|organization|customers?|delivery|deployment)\b", line, re.I
+    ):
+        return 3
+    if re.search(r"\b(?:founded|co-founded|mentored|hired|coached|supervised|budget|acquisitions|stakeholders?)\b", line, re.I):
+        return 2
+    if len(line) > 235:
+        return 0
+    if re.search(r"\b(?:subscriptions?|revenue|costs?|adoption|launched|scaled|deployment)\b|\d+[%$]|\d+[BMK]\+", line, re.I):
+        return 1
+    return 0
+
+
+def evidence_profile(experience, leadership=False):
     """Promote source statements, never job requirements, into the summary."""
     statements = []
     for job in experience:
         bullets = job["bullets"]
+        if leadership and (not leadership_priority(bullets[0]) or len(bullets[0]) > 188):
+            continue
         if len(bullets) > 1 and len(bullets[0]) <= 200:
             statement = bullets.pop(0)
+            if leadership and len(experience) > 1 and " — " in job["title"]:
+                employer = job["title"].split(" — ", 1)[1].rsplit(" (", 1)[0]
+                if len(employer) <= 32 and len(statement) + len(employer) < 185:
+                    statement = f"{employer} — {statement}"
             statements.append(statement if statement.endswith((".", "!", "?")) else statement + ".")
         if len(statements) == 2:
             break
@@ -167,6 +206,7 @@ def tailor(posting: str, candidate: dict | None = None):
             break
         messages.append(("system", f"Include roles {missing}. Aim for 9 distinct source lines across all roles."))
 
+    leadership = leadership_role(draft.target)
     experience = []
     for number, (title, body) in history.items():
         bullets = verified[number]
@@ -174,13 +214,15 @@ def tailor(posting: str, candidate: dict | None = None):
             if (number, i) not in used and statement not in bullets:
                 bullets.append(statement)
         if bullets:
+            if leadership:
+                bullets.sort(key=leadership_priority, reverse=True)
             experience.append({"title": title, "bullets": bullets[:10]})
     if not experience:
         raise HTTPException(422, "No experience could be verified for this role. Try a fuller posting.")
     return {
         "name": candidate["name"] if candidate else source.splitlines()[0].lstrip("# "),
         "target": draft.target,
-        "profile": evidence_profile(experience),
+        "profile": evidence_profile(experience, leadership),
         "experience": experience,
         "skills": [skill for skill in draft.skills if skill in skills or (not skills and skill in source)],
         "degrees": degrees,
