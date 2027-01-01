@@ -46,6 +46,10 @@ function edit(data) {
 function updateAccount(data) {
     if (byId("settings")) {
         byId("settings").hidden = byId("editor").hidden;
+        if (byId("initials")) {
+            byId("display-name").textContent = data.name || data.handle;
+            byId("initials").textContent = (data.name || data.handle).trim().split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
+        }
         byId("account-name").textContent = "@" + data.handle;
         byId("visibility").textContent = data.published ? "Published" : "Private draft";
         byId("public-link").hidden = !data.published;
@@ -308,7 +312,7 @@ const mode = new URLSearchParams(location.search).get("mode");
 if (mode !== "signup") byId("switch").click();
 
 function feedback(form, message, error = false) {
-    const output = form.querySelector("output");
+    const output = form.classList.contains("content") ? byId("settings-message") : form.querySelector("output");
     output.classList.toggle("error", error);
     output.textContent = message;
 }
@@ -331,7 +335,7 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
                 return feedback(form, "Enter " + current.handle + " to confirm.", true);
             if (!confirm("Permanently delete @" + current.handle + " and all saved portfolio data?")) return;
         }
-        const button = form.querySelector("button");
+        const button = form.querySelector("button:not([data-cancel])");
         button.disabled = true;
         feedback(form, "Saving…");
         try {
@@ -340,7 +344,9 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
             Object.assign(current, result);
             updateAccount(current);
             if (!privacy) form.reset();
-            feedback(form, {privacy:"Privacy settings saved.", username:"Username updated to @" + current.handle + ".", password:"Password updated."}[operation]);
+            const modal = form.closest("#preferences dialog");
+            if (modal) modal.close();
+            feedback(modal ? preferences.querySelector(".content") : form, {privacy:"Privacy settings saved.", username:"Username updated to @" + current.handle + ".", password:"Password updated."}[operation]);
         } catch (error) {
             feedback(form, error.message, true);
         } finally {
@@ -349,8 +355,43 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
     };
 }
 
+const preferences = byId("preferences");
+function selectPane(name) {
+    byId("settings-message").textContent = "";
+    for (const button of preferences.querySelectorAll("[data-pane]")) {
+        const active = name === button.dataset.pane;
+        button.setAttribute("aria-pressed", String(active));
+        byId(button.dataset.pane).hidden = !active;
+    }
+}
+if (preferences) {
+    for (const button of preferences.querySelectorAll("[data-pane]"))
+        button.onclick = () => selectPane(button.dataset.pane);
+    for (const button of preferences.querySelectorAll("[data-edit]")) {
+        const form = byId(button.dataset.edit);
+        const modal = form.closest("dialog");
+        button.onclick = () => {
+            byId("settings-message").textContent = "";
+            modal.showModal();
+        };
+        form.querySelector("[data-cancel]").onclick = () => modal.close();
+        modal.onclose = () => {
+            form.reset();
+            feedback(form, "");
+        };
+    }
+    byId("close-settings").onclick = () => preferences.close();
+    byId("sign-out").onclick = () => byId("logout").click();
+    preferences.onclose = () => {
+        if (location.search === "?mode=account") history.replaceState(null, "", "/studio");
+    };
+}
+
 function openSettings() {
-    show("settings-panel");
+    if (preferences) {
+        selectPane("Account");
+        preferences.showModal();
+    } else show("settings-panel");
     const form = byId("privacy");
     if (form) {
         const controls = form.querySelector("fieldset");
@@ -362,11 +403,12 @@ function openSettings() {
             feedback(form, "");
         }).catch(error => feedback(form, error.message, true));
     }
-    byId("settings").hidden = true;
+    if (!preferences) byId("settings").hidden = true;
 }
 
 if (byId("settings")) byId("settings").onclick = openSettings;
 if (byId("manage-profile")) byId("manage-profile").onclick = () => {
+    if (preferences) preferences.close();
     show("editor");
     byId("settings").hidden = false;
     view("public");
