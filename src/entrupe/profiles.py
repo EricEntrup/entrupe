@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import time
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import BackgroundTasks, APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
@@ -52,12 +52,18 @@ def database():
                 db.commit()
             db.execute("""CREATE TABLE IF NOT EXISTS privacy (
                 handle TEXT PRIMARY KEY, downloads INTEGER DEFAULT 1, links INTEGER DEFAULT 1)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS emails (
+                handle TEXT PRIMARY KEY, address TEXT UNIQUE, pending TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS mail_links (
+                handle TEXT, purpose TEXT, address TEXT, digest BLOB UNIQUE, expires INTEGER,
+                PRIMARY KEY(handle,purpose))""")
             yield db
     finally:
         db.close()
 
 
 class Credentials(BaseModel):
+    email: str | None = Field(default=None, max_length=254)
     handle: str = Field(pattern=r"^[a-z][a-z0-9-]{2,29}$")
     password: str = Field(min_length=12, max_length=256)
 
@@ -89,6 +95,142 @@ def password_hash(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=32768, r=8, p=3, maxmem=67108864)
 
 
+
+def mail_enabled():
+    return bool(os.getenv("RESEND_API_KEY") and os.getenv("RESEND_FROM"))
+
+
+def normalize_email(value):
+    address = (value or "").strip().lower()
+    if (len(address) > 254 or ".." in address or
+            not re.fullmatch(r"[a-z0-9_+%-][a-z0-9._+%-]{0,63}(?<!\.)@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", address)):
+        raise HTTPException(422, "Enter a valid email address.")
+    return address
+
+
+def send_link(address, purpose, token, handle):
+    import json
+    import logging
+    import urllib.request
+    title = "Verify your Entrupe email" if purpose == "verify" else "Reset your Entrupe password"
+    link = f"https://ericentrup.com/studio?mode={purpose}#{token}"
+    payload = {"from": os.environ["RESEND_FROM"], "to": [address], "subject": title,
+               "text": f"{title} for @{handle} using this link within 30 minutes:\n\n{link}\n\n"
+                       "If you didn't request this, ignore this message."}
+    req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
+        headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
+                 "Content-Type": "application/json", "User-Agent": "Entrupe/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as result:
+            result.read()
+    except OSError:
+        logging.getLogger(__name__).error("Entrupe %s email delivery failed", purpose)
+
+
+def queue_link(db, tasks, handle, address, purpose):
+    db.execute("DELETE FROM mail_links WHERE expires<=?", (time(),))
+    token = secrets.token_urlsafe(32)
+    db.execute("INSERT OR REPLACE INTO mail_links VALUES(?,?,?,?,?)",
+               (handle, purpose, address, hashlib.sha256(token.encode()).digest(), time()+1800))
+    tasks.add_task(send_link, address, purpose, token, handle)
+
+
+class EmailRequest(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class EmailChange(EmailRequest):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class LinkRequest(BaseModel):
+    token: str = Field(min_length=40, max_length=64)
+    password: str = Field(min_length=12, max_length=256)
+
+
+@router.get("/api/email")
+def email_status(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    with database() as db:
+        handle = owner(request, db)["handle"]
+        row = db.execute("SELECT address, pending FROM emails WHERE handle=?", (handle,)).fetchone()
+        return {"enabled": mail_enabled(), "address": row["address"] if row else None,
+                "pending": row["pending"] if row else None}
+
+
+@router.post("/api/email")
+def change_email(body: EmailChange, request: Request, tasks: BackgroundTasks):
+    address = normalize_email(body.email)
+    with database() as db:
+        row = owner(request, db)
+    handle = row["handle"]
+    throttle(request, "email", handle)
+    if not secrets.compare_digest(row["digest"], password_hash(body.password, row["salt"])):
+        raise HTTPException(403, "Check your current password.")
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        owner(request, db)
+        db.execute("""INSERT INTO emails(handle,pending) VALUES(?,?)
+                      ON CONFLICT(handle) DO UPDATE SET pending=excluded.pending""", (handle,address))
+        if mail_enabled():
+            queue_link(db, tasks, handle, address, "verify")
+        return {"enabled": mail_enabled()}
+
+
+@router.post("/api/email/forgot")
+def forgot_email(body: EmailRequest, request: Request, tasks: BackgroundTasks):
+    if not mail_enabled():
+        raise HTTPException(503, "Email delivery is not configured yet.")
+    address = normalize_email(body.email)
+    throttle(request, "forgot", hashlib.sha256(address.encode()).hexdigest())
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT handle FROM emails WHERE address=?", (address,)).fetchone()
+        if row:
+            queue_link(db, tasks, row["handle"], address, "reset")
+    return {"ok": True}
+
+
+@router.post("/api/email/{purpose}")
+def redeem_link(purpose: str, body: LinkRequest, request: Request):
+    if purpose not in ("reset", "verify"):
+        raise HTTPException(404)
+    digest = hashlib.sha256(body.token.encode()).digest()
+    throttle(request, "redeem", digest.hex())
+    invalid = HTTPException(400, "This link is invalid or expired. Request a new one.")
+    with database() as db:
+        row = db.execute("""SELECT l.handle,l.address,p.salt,p.digest FROM mail_links l
+                            JOIN portfolios p ON p.handle=l.handle
+                            WHERE l.digest=? AND l.purpose=? AND l.expires>?""",
+                         (digest,purpose,time())).fetchone()
+        if not row:
+            raise invalid
+        salt = secrets.token_bytes(16) if purpose == "reset" else row["salt"]
+        hashed = password_hash(body.password, salt)
+        if purpose == "verify" and not secrets.compare_digest(hashed, row["digest"]):
+            raise HTTPException(403, "Check the password for this account.")
+        db.execute("BEGIN IMMEDIATE")
+        handle = row["handle"]
+        if not db.execute("DELETE FROM mail_links WHERE handle=? AND digest=? AND expires>?",
+                          (handle,digest,time())).rowcount:
+            raise invalid
+        if purpose == "verify":
+            try:
+                changed = db.execute("UPDATE emails SET address=pending,pending=NULL WHERE handle=? AND pending=?",
+                                     (handle,row["address"]))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "This address is already verified on another account.") from None
+        else:
+            changed = db.execute("""UPDATE portfolios SET salt=?,digest=?,session=NULL WHERE handle=?
+                AND EXISTS(SELECT 1 FROM emails WHERE handle=? AND address=?)""",
+                (salt,hashed,handle,handle,row["address"]))
+        if not changed.rowcount:
+            raise invalid
+        db.execute("DELETE FROM recovery WHERE handle=?", (handle,))
+        db.execute("DELETE FROM mail_links WHERE handle=?", (handle,))
+    return {"ok": True}
+
+
 def rotate_code(db, handle):
     code = secrets.token_urlsafe(24)
     db.execute("INSERT OR REPLACE INTO recovery VALUES(?,?)",
@@ -108,6 +250,7 @@ def recover(body: ResetCredentials, request: Request, response: Response):
         db.execute("UPDATE portfolios SET salt=?,digest=?,session=NULL WHERE handle=?",
                    (salt, password_hash(body.password, salt), body.handle))
         response.headers["Cache-Control"] = "no-store"
+        db.execute("DELETE FROM mail_links WHERE handle=?", (body.handle,))
         return {"code": rotate_code(db, body.handle)}
 
 
@@ -169,11 +312,11 @@ def portfolio_page(handle: str):
 
 @router.get("/api/accounts/status")
 def status():
-    return {"enabled": True}
+    return {"enabled": True, "email_enabled": mail_enabled()}
 
 
 @router.post("/api/accounts/{action}")
-def account(action: str, body: Credentials, request: Request, response: Response):
+def account(tasks: BackgroundTasks, action: str, body: Credentials, request: Request, response: Response):
     if action not in ("signup", "login") or body.handle == "eric":
         raise HTTPException(400, "Choose another username.")
     throttle(request, action, body.handle)
@@ -201,7 +344,13 @@ def account(action: str, body: Credentials, request: Request, response: Response
         request.session.update(owner=body.handle, token=token)
         result = profile(owner(request, db))
         if action == "signup":
-            result["code"] = rotate_code(db, body.handle)
+            address = normalize_email(body.email)
+            db.execute("INSERT INTO emails(handle,pending) VALUES(?,?)", (body.handle,address))
+            if mail_enabled():
+                queue_link(db, tasks, body.handle, address, "verify")
+                result["verification"] = True
+            else:
+                result["code"] = rotate_code(db, body.handle)
         return result
 
 
@@ -256,7 +405,7 @@ def change_account(operation: str, body: AccountEdit, request: Request):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         owner(request, db)
-        tables = ["privacy", "recovery"]
+        tables = ["privacy", "recovery", "emails", "mail_links"]
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_notes'").fetchone():
             tables.append("studio_notes")
         if operation == "delete" and body.confirmation == handle:
@@ -278,6 +427,7 @@ def change_account(operation: str, body: AccountEdit, request: Request):
         elif operation == "password" and body.new_password:
             if body.new_password == body.password:
                 raise HTTPException(422, "Use a different new password.")
+            db.execute("DELETE FROM mail_links WHERE handle=?", (handle,))
             salt = secrets.token_bytes(16)
             db.execute("UPDATE portfolios SET salt=?, digest=? WHERE handle=?",
                        (salt, password_hash(body.new_password, salt), handle))
