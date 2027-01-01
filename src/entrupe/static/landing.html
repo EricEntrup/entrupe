@@ -94,6 +94,7 @@
       .footer-inner { flex-wrap: wrap; padding: 16px 0; min-height: 0; }
     }
     @media (max-width:365px) { .nav-links { gap: 8px; } .nav-links .button { padding-inline: 9px; } }
+      @media(max-width:560px){.nav-links .examples{display:none}.nav-links{white-space:nowrap;gap:9px}.nav .brand{font-size:22px}}
   </style>
 </head>
 <body>
@@ -101,7 +102,8 @@
     <a class="brand" href="./" aria-label="entrupe home">entrupe<span>.</span></a>
     <nav class="nav-links" aria-label="Main navigation">
       <a href="#how-it-works" class="how-link">How it works</a>
-      <a href="/eric">Examples</a>
+      <a href="/eric" class="examples">Examples</a>
+      <a id="account-link" href="/studio?mode=login">Sign in</a>
       <button class="button small" type="button" data-create>Get started</button>
     </nav>
   </header>
@@ -167,10 +169,21 @@
   </dialog>
   <script>
     const dialog = document.getElementById('create-dialog');
-    document.querySelectorAll('[data-create]').forEach(button => {
+    const actions = document.querySelectorAll('[data-create]');
+    fetch("/api/me", {cache: "no-store"}).then(response => {
+      if (!response.ok) return;
+      const account = document.getElementById("account-link");
+      account.href = "/studio?mode=account";
+      account.textContent = "Account";
+      actions.forEach(button => {
+        button.textContent = button.closest("nav") ? "Studio" : "Open Studio";
+        button.onclick = () => location.assign("/studio");
+      });
+    }).catch(() => {});
+    actions.forEach(button => {
       button.onclick = async () => {
         const response = await fetch("/api/accounts/status");
-        if (response.ok) location.assign("/studio");
+        if (response.ok) location.assign("/studio?mode=signup");
         else dialog.showModal();
       };
     });
