@@ -32,7 +32,10 @@ bullets and tool inventories. Keep supporting details in the experience section.
 Cover the three most recent distinct positions, or all available when fewer exist.
 Use the supplied role numbers. Aim for eight to ten bullets total, weighted toward
 the most relevant and recent work. Put the strongest bullet first in each position.
-Reserve distinct proof for each bullet. A reader should learn a new decision,
+In profile_sources, identify the role and source_line of each statement you
+summarize. Reserve those statements exclusively for the paragraph. Use one
+source per current role if possible. Save quantified results, unique projects
+and organizational changes for experience. Reserve distinct proof for each bullet. A reader should learn a new decision,
 method, outcome or measure of scale from each one. Exclude any line that just
 rephrases the summary, even when the wording differs. If the role has only one
 line, reserve it for experience and summarize at the level of responsibilities.

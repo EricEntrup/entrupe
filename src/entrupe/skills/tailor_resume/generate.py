@@ -27,6 +27,7 @@ class Highlight(BaseModel):
 
 
 class Draft(BaseModel):
+    profile_sources: list[Highlight] = Field(default_factory=list, description="Source lines summarized in profile, separate from experience highlights")
     target: str = Field(min_length=2, max_length=80)
     profile: str = Field(min_length=1, max_length=380)
     highlights: list[Highlight] = Field(min_length=1, max_length=11)
@@ -162,14 +163,20 @@ def reviewed_profile(model, profile, material, redundant=None):
 
 def repeats_profile(line, profile):
     """Catch near-copies even when the reviewer misses a source reference."""
+    def stem(word):
+        if word in {"led", "leading"}:
+            return "lead"
+        return re.sub(r"(?<=\w{4})(?:ed|ing|s)$", "", word)
+
     def terms(value):
-        return set(re.findall(r"\b\w{3,}\b", value.lower())) - {
-            "the", "and", "from", "with", "for", "that", "into", "through", "our", "their",
+        words = set(re.findall(r"\b\w{3,}\b", value.lower())) - {
+            "the", "and", "from", "with", "for", "that", "into", "through", "our", "their", "are", "has", "was", "have",
         }
+        return {stem(word) for word in words}
 
     words = terms(line)
     return line.casefold().rstrip(".") in profile.casefold() or (
-        len(words) >= 5 and len(words & terms(profile)) >= 0.72 * len(words)
+        len(words) >= 5 and len(words & terms(profile)) >= 0.55 * len(words)
         and not (set(re.findall(r"\d+", line)) - set(re.findall(r"\d+", profile)))
     )
 
@@ -272,6 +279,10 @@ def tailor(posting: str, candidate: dict | None = None):
     leadership = leadership_role(draft.target)
     redundant = set()
     profile = reviewed_profile(model, draft.profile, material, redundant)
+    if profile == draft.profile:
+        for ref in draft.profile_sources:
+            if ref.role in lines and ref.source_line <= len(lines[ref.role]):
+                redundant.add((ref.role, lines[ref.role][ref.source_line - 1]))
     experience = []
     for number, (title, body) in history.items():
         bullets = verified[number]
@@ -286,8 +297,12 @@ def tailor(posting: str, candidate: dict | None = None):
         raise HTTPException(422, "No experience could be verified for this role. Try a fuller posting.")
     profile = profile or evidence_profile(experience, leadership)
     for number, job in enumerate(experience, 1):
-        distinct = [line for line in job["bullets"] if (number, line) not in redundant
-                    and not repeats_profile(line, profile)]
+        distinct = [
+            line for line in job["bullets"]
+            if not repeats_profile(line, profile)
+            and ((number, line) not in redundant or
+                 set(re.findall(r"\d+", line)) - set(re.findall(r"\d+", profile)))
+        ]
         # Keep the sole evidence for a sparse role if there is no alternative.
         job["bullets"] = (distinct or job["bullets"][:1])[:10]
     return {

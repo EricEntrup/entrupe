@@ -81,18 +81,27 @@ def test_summary_overlap():
     assert not resume.repeats_profile("Scaled an interactive AI portfolio platform for 200 customers.", profile)
 
 
-def test_remove_paraphrases_and_backfill(monkeypatch):
+@pytest.mark.parametrize("writer_marks", [True, False])
+def test_remove_paraphrases_and_backfill(monkeypatch, writer_marks):
     model = Mock()
     monkeypatch.setattr(agent, "openrouter_model", lambda name: model)
     writer, reviewer = Mock(), Mock()
     model.with_structured_output.side_effect = [writer, reviewer]
     profile = "I guide junior staff as they grow into technical leaders. I also work with clients to set priorities."
     ref = resume.Highlight(role=1, source_line=1)
-    writer.invoke.return_value = resume.Draft(target="Director", profile=profile, skills=[], highlights=[ref])
+    writer.invoke.return_value = resume.Draft(target="Director", profile=profile, skills=[], highlights=[ref],
+                                               profile_sources=[ref] if writer_marks else [])
     reviewer.invoke.return_value = resume.ProfileReview(
-        supported=True, cohesive=True, redundant=[ref, resume.Highlight(role=2, source_line=99)])
+        supported=True, cohesive=True, redundant=[] if writer_marks else [ref, resume.Highlight(role=2, source_line=99)])
     proof = "Designed a training program for 20 engineers."
     source = "### Lead — Example (2020–Present)\nMentored new engineers.\n" + proof
     result = resume.tailor("Director", {"name": "Test", "bio": source})
     assert result["experience"][0]["bullets"] == [proof]
     assert result["profile"] == profile
+
+
+def test_reworded_platform_description():
+    summary = "I lead product strategy and AI architecture at Example, where I developed a platform for interactive AI portfolios."
+    line = "I lead product strategy, AI architecture, implementation and deployment for a platform that turns professional experience into an interactive AI portfolio."
+    assert resume.repeats_profile(line, summary)
+    assert not resume.repeats_profile("Integrated subscription management and one-time purchases.", summary)
