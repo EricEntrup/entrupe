@@ -50,6 +50,8 @@ def database():
                     if column not in columns:
                         db.execute(f"ALTER TABLE portfolios ADD COLUMN {column} TEXT DEFAULT ''")
                 db.commit()
+            db.execute("""CREATE TABLE IF NOT EXISTS privacy (
+                handle TEXT PRIMARY KEY, downloads INTEGER DEFAULT 1, links INTEGER DEFAULT 1)""")
             yield db
     finally:
         db.close()
@@ -191,15 +193,100 @@ def account(action: str, body: Credentials, request: Request, response: Response
         elif not row or not secrets.compare_digest(row["digest"], digest):
             raise HTTPException(401, "Check your username and password.")
         token = secrets.token_urlsafe(32)
-        db.execute(
-            "UPDATE portfolios SET session=?, expires=? WHERE handle=?",
-            (token, time() + 604800, body.handle),
-        )
+        if not db.execute(
+            "UPDATE portfolios SET session=?, expires=? WHERE handle=? AND digest=?",
+            (token, time() + 604800, body.handle, digest),
+        ).rowcount:
+            raise HTTPException(401, "Sign in again.")
         request.session.update(owner=body.handle, token=token)
         result = profile(owner(request, db))
         if action == "signup":
             result["code"] = rotate_code(db, body.handle)
         return result
+
+
+class Privacy(BaseModel):
+    published: bool
+    downloads: bool
+    links: bool
+
+
+class AccountEdit(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    new_password: str | None = Field(default=None, min_length=12, max_length=256)
+    username: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{2,29}$")
+    confirmation: str | None = None
+
+
+def preferences(db, handle):
+    row = db.execute("SELECT downloads, links FROM privacy WHERE handle=?", (handle,)).fetchone()
+    return {key: bool(row[key]) if row else True for key in ("downloads", "links")}
+
+
+@router.get("/api/account/privacy")
+def read_privacy(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    with database() as db:
+        row = owner(request, db)
+        return {"published": bool(row["published"]), **preferences(db, row["handle"])}
+
+
+@router.put("/api/account/privacy")
+def update_privacy(body: Privacy, request: Request):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = owner(request, db)
+        handle = row["handle"]
+        if body.published and not all(row[key].strip() for key in ("name", "headline", "bio")):
+            raise HTTPException(422, "Complete your portfolio before publishing.")
+        db.execute("UPDATE portfolios SET published=? WHERE handle=?", (body.published, handle))
+        db.execute("INSERT OR REPLACE INTO privacy VALUES(?,?,?)",
+                   (handle, body.downloads, body.links))
+        return {"published": body.published}
+
+
+@router.post("/api/account/{operation}")
+def change_account(operation: str, body: AccountEdit, request: Request):
+    with database() as db:
+        row = owner(request, db)
+    handle = row["handle"]
+    throttle(request, "settings", handle)
+    if not secrets.compare_digest(row["digest"], password_hash(body.password, row["salt"])):
+        raise HTTPException(403, "Check your current password.")
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        owner(request, db)
+        tables = ["privacy", "recovery"]
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_notes'").fetchone():
+            tables.append("studio_notes")
+        if operation == "delete" and body.confirmation == handle:
+            for table in [*tables, "portfolios"]:
+                db.execute(f"DELETE FROM {table} WHERE handle=?", (handle,))
+            db.execute("DELETE FROM attempts WHERE bucket=?", ("organize:" + handle,))
+            request.session.clear()
+            published_agent.cache_clear()
+            return {"deleted": True}
+        if operation == "username" and body.username:
+            if body.username in (handle, FEATURED["handle"]):
+                raise HTTPException(409, "Choose a different username.")
+            try:
+                for table in ["portfolios", *tables]:
+                    db.execute(f"UPDATE {table} SET handle=? WHERE handle=?", (body.username, handle))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "That username is taken.") from None
+            handle = body.username
+        elif operation == "password" and body.new_password:
+            if body.new_password == body.password:
+                raise HTTPException(422, "Use a different new password.")
+            salt = secrets.token_bytes(16)
+            db.execute("UPDATE portfolios SET salt=?, digest=? WHERE handle=?",
+                       (salt, password_hash(body.new_password, salt), handle))
+        else:
+            raise HTTPException(422, "Check the confirmation and try again.")
+        token = secrets.token_urlsafe(32)
+        db.execute("UPDATE portfolios SET session=? WHERE handle=?", (token, handle))
+        request.session.update(owner=handle, token=token)
+        return {"handle": handle}
 
 
 @router.post("/api/logout")
@@ -245,13 +332,21 @@ def published(handle):
         ).fetchone()
         if not row:
             raise HTTPException(404, "Portfolio unavailable.")
-        return profile(row)
+        data = profile(row)
+        options = preferences(db, handle)
+        if not options["links"]:
+            data["github"] = data["linkedin"] = ""
+        data["downloads"] = options["downloads"]
+        return data
 
 
 @public_router.get("/api/p/{handle}")
 def public_profile(handle: str, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return published(handle)
+    data = published(handle)
+    if not data.get("downloads", True):
+        data.pop("bio", None)
+    return data
 
 
 def charge_question(handle):
