@@ -105,3 +105,12 @@ def test_reworded_platform_description():
     line = "I lead product strategy, AI architecture, implementation and deployment for a platform that turns professional experience into an interactive AI portfolio."
     assert resume.repeats_profile(line, summary)
     assert not resume.repeats_profile("Integrated subscription management and one-time purchases.", summary)
+
+
+def test_shared_phrase_across_sentences():
+    summary = ("I advance AI research and product strategy while mentoring engineers. "
+               "As founder, I focus on developing an interactive AI portfolio platform.")
+    line = ("I lead product strategy, AI architecture, implementation and deployment for "
+            "a platform that turns professional experience into an interactive AI portfolio.")
+    assert resume.repeats_profile(line, summary)
+    assert not resume.repeats_profile("Launched an interactive AI portfolio platform for 400 engineers.", summary)

@@ -174,9 +174,15 @@ def repeats_profile(line, profile):
         }
         return {stem(word) for word in words}
 
+    def phrases(value):
+        tokens = [stem(word) for word in re.findall(r"\w+", value.lower())]
+        return set(zip(tokens, tokens[1:], tokens[2:]))
+
     words = terms(line)
+    shared = words & terms(profile)
+    phrase_match = len(shared) >= 5 and bool(phrases(line) & phrases(profile))
     return line.casefold().rstrip(".") in profile.casefold() or (
-        len(words) >= 5 and len(words & terms(profile)) >= 0.55 * len(words)
+        len(words) >= 5 and (len(shared) >= 0.55 * len(words) or phrase_match)
         and not (set(re.findall(r"\d+", line)) - set(re.findall(r"\d+", profile)))
     )
 
