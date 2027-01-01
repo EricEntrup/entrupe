@@ -70,3 +70,51 @@ main:has(#editor:not([hidden])) { width:min(800px,92%); margin-top:2vh; }
 @media(max-width:530px) { .source-card { grid-template-columns:33px minmax(0,1fr) auto; gap:8px; padding:10px; }
   .source-state { grid-column:2; justify-self:start; max-width:100%; }
   .source-card button,#preferences .source-card button { grid-column:3; grid-row:1 / span 2; } }
+
+/* Studio settings */
+header .actions :is(#settings, #logout) { display:inline-flex; align-items:center; gap:7px; }
+#preferences .side nav button svg { flex:none; }
+#preferences .content h3 { font-size:15px; margin:22px 0 8px; font-weight:600; }
+#preferences .content .row { overflow-wrap:anywhere; }
+#preferences .content .row button { max-width:100%; }
+#preferences #brand-form { border-top:1px solid #e7eae9; padding:18px 0; }
+#preferences #brand-form label { margin:0; }
+#preferences #brand-form button { margin-top:10px; }
+#preferences #connected { margin-top:8px; }
+#preferences #set-password { margin-top:10px; }
+#preferences #Plan > a { display:inline-block; margin:8px 0; }
+#preferences #Plan label { border-top:1px solid #e7eae9; padding-top:16px; }
+#preferences #Plan #copy-referral { margin:5px 0; }
+#preferences #meters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin:24px 0; }
+#preferences #meters label { margin:0; font-size:13px; }
+#preferences #meters progress { margin-top:6px; }
+#preferences #credit { padding:12px; border-radius:10px; background:#f0f6f4; color:#24534b; }
+#preferences .source-menu-options button { border-radius:6px; padding:9px; }
+#preferences .source-card button { padding:7px 12px; border-radius:8px; }
+#preferences .source-menu-toggle { min-height:40px; }
+#preferences button:focus-visible, .source-menu-toggle:focus-visible { outline:2px solid #08796e; outline-offset:2px; }
+@media(min-width:681px) {
+  #preferences #settings-panel { min-height:min(540px,88dvh); }
+  #preferences .side nav button[data-pane=Plan] { position:relative; margin-top:20px; }
+  #preferences .side nav button[data-pane=Plan]::before { content:""; position:absolute; left:4px; right:4px; top:-10px; border-top:1px solid #dfe6e3; }
+}
+@media(max-width:680px) {
+  #preferences .side nav { gap:3px; }
+  #preferences .side nav button { min-height:44px; margin:0; }
+  #preferences .content .row button { min-height:44px; }
+  #preferences .source-menu-toggle { min-height:44px; }
+  #preferences .side { border-bottom:1px solid #e6ebe9; }
+  #preferences .content { overflow-wrap:anywhere; }
+  #preferences .source-menu-options button { min-height:44px; }
+  #preferences .content .row > div:first-child:not(#initials) { min-width:100px; }
+  #preferences #meters { grid-template-columns:1fr; gap:13px; margin:16px 0; }
+  #preferences #settings-panel :is(input,button,summary,a) { scroll-margin-top:175px; }
+}
+@media(max-width:420px) {
+  #preferences .side nav button { flex-direction:column; gap:3px; font-size:12px; }
+  header .actions :is(#settings,#logout) { font-size:13px; padding:7px; gap:5px; }
+  header .actions svg { width:16px; }
+}
+@media(max-width:355px) {
+  header .actions #logout svg { display:none; }
+}

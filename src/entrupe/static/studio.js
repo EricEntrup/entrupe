@@ -244,6 +244,9 @@ const background = byId("profile").elements.bio;
 function updateSourceManagers() {
     const filename = notes?.filename || "";
     const count = ["github", "linkedin"].filter(name => byId("profile").elements[name].value.trim()).length;
+    document.querySelectorAll('[data-source-action="current"]').forEach(button => {
+        button.hidden = !background.value.trim();
+    });
     const statuses = {
         document: filename && filename !== "Current portfolio" ? filename : "Not added",
         text: raw.value.trim() ? "Ready to review" : "Not added",
@@ -279,6 +282,19 @@ function setupSourceManagers() {
             else if (action === "links") byId("profile").elements.github.focus();
         });
     }
+    document.addEventListener("click", event => {
+        for (const menu of document.querySelectorAll(".source-menu[open]")) {
+            if (!menu.contains(event.target)) menu.open = false;
+        }
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        const menu = document.querySelector(".source-menu[open]");
+        if (!menu) return;
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector("summary").focus();
+    });
     byId("profile").addEventListener("input", updateSourceManagers);
     updateSourceManagers();
 }
@@ -296,6 +312,8 @@ function view(id) {
     byId("original").textContent = raw.value || "No source uploaded.";
     byId("notice").textContent = "";
     if (id === "public") updateSyncNotice();
+    if (id === "source") updateSourceManagers();
+    document.querySelectorAll(".source-menu[open]").forEach(menu => menu.open = false);
     if (id === "inbox") renderQuestions();
     if (id === "career" && !byId("draft-name").value) {
         byId("draft-name").value = byId("profile").elements.name.value.trim() || current.name || "";
@@ -415,7 +433,9 @@ async function loadNotes() {
         tab.onclick = () => view(tab.dataset.view);
     }
     view(current.published || current.bio ? "public" : notes.revision ? "notes" : "source");
-    byId("workspace").oninput = dirty;
+    byId("workspace").oninput = event => {
+        if (!event.target.closest("#career")) dirty();
+    };
     byId("save-notes").onclick = () => task(saveNotes);
     byId("use-current").onclick = () => {
         if (raw.value && !confirm("Replace the source text with your current background?")) return;
@@ -540,9 +560,10 @@ for (const operation of ["privacy", "username", "password", "delete"]) {
 
 const preferences = byId("preferences");
 function selectPane(name) {
-    preferences.scrollTop=0;
+    preferences.scrollTop = 0;
+    preferences.querySelectorAll(".source-menu").forEach(menu => menu.open = false);
     if (name === "Sources") updateSourceManagers();
-    if (["Plan","Usage"].includes(name)) loadPlan().catch(e=>{byId("settings-message").textContent=e.message;});
+    if (["Account", "Plan", "Usage"].includes(name)) refreshBilling();
     byId("settings-message").textContent = "";
     for (const button of preferences.querySelectorAll("[data-pane]")) {
         const active = name === button.dataset.pane;
@@ -558,6 +579,7 @@ if (preferences) {
         const modal = form.closest("dialog");
         button.onclick = () => {
             byId("settings-message").textContent = "";
+            if (form.id === "username") form.elements.username.value = current.handle;
             if (form.id === "mail") loadEmail().catch(error => feedback(form,error.message,true));
             modal.showModal();
         };
@@ -569,8 +591,11 @@ if (preferences) {
         };
     }
     byId("close-settings").onclick = () => preferences.close();
-    byId("sign-out").onclick = () => byId("logout").click();
+
     preferences.onclose = () => {
+        billingRequest = null;
+        byId("brand-form").reset();
+        feedback(byId("brand-form"), "");
         if (["plan","account"].includes(mode)) history.replaceState(null, "", "/studio");
     };
 }
@@ -581,9 +606,11 @@ async function loadEmail() {
     const providers = info.providers || [];
     byId("connected").hidden = !info.address || !(linked.length || providers.length);
     byId("connect-hint").hidden = !byId("connected").hidden;
-    byId("connected-list").textContent = ["Email", ...linked.map(name => providerNames[name])].join(" · ");
+    byId("connect-hint").textContent = info.address ? "You sign in with your email and password." : "Verify your email to link another sign-in method.";
+    byId("connected-list").textContent = "Linked: " + ["Email", ...linked.map(name => providerNames[name])].join(" · ");
     const options = byId("connect-options");
     options.replaceChildren();
+    byId("provider-help").hidden = providers.every(name => linked.includes(name));
     for (const name of providers.filter(name => !linked.includes(name))) {
         const link = document.createElement("a");
         link.href = "/api/auth/" + name + "/start?connect=true";
@@ -622,6 +649,9 @@ if (byId("mail")) byId("mail").onsubmit = event => {
     });
 };
 function openSettings() {
+    byId("copy-referral").disabled = true;
+    byId("brand-form").hidden = true;
+    byId("offers").replaceChildren();
     if (byId("mail")) loadEmail().catch(error => { byId("mail-status").textContent = error.message; });
     if (preferences) {
         selectPane("Account");
@@ -697,22 +727,39 @@ function paymentAction(label,path,parent) {
     };
 }
 
-async function loadPlan() {
-    const data = await api("billing");
+let billingRequest;
+async function refreshBilling() {
+    if (billingRequest) return;
+    const request = api("billing");
+    billingRequest = request;
+    try {
+        const data = await request;
+        if (request === billingRequest) renderBilling(data);
+    } catch (error) {
+        if (request !== billingRequest) return;
+        billingRequest = null;
+        byId("settings-message").textContent = error.message;
+    }
+}
+
+function renderBilling(data) {
     byId("billing-error").textContent="";
     byId("level").textContent = data.founding ? "Founding member" : data.pro ? "Entrupe Pro" : "Entrupe Free";
     byId("price").textContent = data.pro ? (data.cancel || data.founding ? "Access ends " : "$15 monthly · Next renewal ") + formatDay(data.expires) : "$0 per month";
-    byId("credit").textContent = data.credits + " extra résumé credits · Visitors cannot spend these.";
+    byId("credit").textContent = "Extra résumé credits: " + data.credits + " · Only you can use these.";
     byId("founders").textContent = data.seats + " of 100 founding places available at $99. One year of Pro, no automatic renewal.";
     const actions = byId("offers");
     actions.replaceChildren();
     byId("availability").textContent = !data.payments ? "Paid plans are in preview. Checkout is not open yet." :
-        data.payments==="test" ? "Stripe test mode · Use test cards only." : "Pro renews monthly until canceled. Packs are one-time purchases.";
-    byId("plan-description").hidden = data.complimentary;
-    byId("founders").hidden = data.complimentary;
+        data.payments==="test" ? "Stripe test mode · Use test cards only." :
+        data.founding || data.cancel ? "Your plan won’t renew automatically." : "Monthly Pro renews until canceled. Credit packs are one-time purchases.";
+    byId("plan-description").hidden = data.pro;
+    byId("plan-description").textContent = "Pro includes higher usage limits, career tools, analytics and custom branding.";
+    byId("founders").hidden = data.pro || !data.seats;
+
     if (data.complimentary) {
         byId("price").textContent = "Complimentary · No expiration";
-        byId("availability").textContent = "All Pro features are included at no charge. Monthly usage limits apply.";
+        byId("availability").textContent = "Monthly usage limits apply.";
     }
     if (data.payments && !data.complimentary) {
         for (const [sku,label] of Object.entries(offers)) {
@@ -729,31 +776,43 @@ async function loadPlan() {
         history.append(row);
     }
     byId("referral").value = data.referral;
-    byId("ref-count").textContent = data.referrals + " accounts joined from your link";
+    byId("copy-referral").disabled = !data.referral;
+    byId("ref-count").textContent = data.referrals + (data.referrals === 1 ? " account" : " accounts") + " joined from your link.";
     byId("brand-form").hidden = !data.pro;
-    if (!byId("brand-input").matches(":focus")) byId("brand-input").value = data.brand;
+    byId("brand-input").defaultValue = data.brand || "";
     showUsage(byId("meters"),data);
     byId("stats").textContent = data.analytics ?
         data.analytics.threads+" conversation threads · "+data.analytics.questions+" public questions this month" :
         "Pro includes public conversation analytics and custom footer branding.";
     const params = new URLSearchParams(location.search);
     if (params.get("checkout")==="success" && !data.pro && !data.credits)
-        byId("billing-error").textContent = "Waiting for Stripe confirmation. Reopen My plan to refresh.";
+        byId("billing-error").textContent = "Waiting for Stripe confirmation. Close and reopen Settings to refresh.";
 }
 byId("brand-form").onsubmit = async event => {
     event.preventDefault();
     try {
-        await api("billing/brand","PUT",{label:byId("brand-input").value});
-        byId("billing-error").textContent = "Footer updated.";
-    } catch (err) { byId("billing-error").textContent = err.message; }
+        const label = byId("brand-input").value;
+        await api("billing/brand", "PUT", {label});
+        byId("brand-input").defaultValue = label;
+        feedback(event.target, "Footer updated.");
+    } catch (err) { feedback(event.target, err.message, true); }
 };
 function goPlan() {
     if (!preferences.open) openSettings();
     selectPane("Plan");
 }
+byId("copy-referral").onclick = async () => {
+    const link = byId("referral");
+    try {
+        await navigator.clipboard.writeText(link.value);
+        byId("settings-message").textContent = "Referral link copied.";
+    } catch {
+        link.select();
+        byId("settings-message").textContent = "Select Copy to copy your referral link.";
+    }
+};
 byId("compare-plan").onclick = goPlan;
-byId("see-usage").onclick = () => selectPane("Usage");
-byId("see-plan").onclick = goPlan;
+
 const toolKind = byId("tool-kind");
 const taskField = byId("task-input");
 const taskStatus = byId("task-info");

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
-<link rel="stylesheet" href="/static/studio.css?v=sources2">
+<link rel="stylesheet" href="/static/studio.css?v=settings3">
 <script defer src="/static/resume-view.js?v=shared1"></script>
-<script defer src="/static/studio.js?v=sources2"></script>
+<script defer src="/static/studio.js?v=settings3"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -23,7 +23,7 @@ body:has(dialog[open]) {overflow:hidden}
 #preferences nav button {width:100%;margin:3px 0;border-radius:10px;padding:11px 12px}
 #preferences nav button:hover,#preferences #close-settings:hover {background:#e9eeec}
 #preferences nav button[aria-pressed=true] {background:#dfede9;color:#08685f}
-#preferences #close-settings {position:absolute;right:17px;top:21px;padding:9px}
+#preferences #close-settings {position:absolute;z-index:4;right:17px;top:21px;padding:9px}
 #preferences .content {padding:26px 30px}
 #preferences .row {display:flex;align-items:center;gap:14px;justify-content:space-between;border-top:1px solid #e7eae9;padding:20px 0;margin:0;font-weight:500}
 #preferences p {font-size:13px;color:#66706e;margin:5px 0;font-weight:400}
@@ -59,8 +59,8 @@ body:has(dialog[open]) {overflow:hidden}
 #preferences .row>div {min-width:0}
 @media(max-width:680px) {
   #preferences {width:100%;max-width:none;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
-  #preferences .side {position:sticky;top:0;z-index:1;padding-top:max(14px,env(safe-area-inset-top))}
-  #preferences #close-settings {position:fixed;top:max(6px,env(safe-area-inset-top));right:8px;z-index:2;width:44px;justify-content:center}
+  #preferences .side {position:sticky;top:0;z-index:4;padding-top:max(14px,env(safe-area-inset-top))}
+  #preferences #close-settings {position:fixed;top:max(6px,env(safe-area-inset-top));right:8px;z-index:5;width:44px;justify-content:center}
   #preferences button, header .actions button {min-height:44px}
   #preferences input:not([role=switch]) {font-size:16px}
   #preferences label.row {display:grid;grid-template-columns:minmax(0,1fr) auto}
@@ -69,7 +69,7 @@ body:has(dialog[open]) {overflow:hidden}
   #preferences dialog {padding:18px;max-height:92dvh}
   #preferences .identity {min-width:110px}
   #preferences nav svg {flex-shrink:0}
-  @media(max-width:350px){#preferences nav svg {display:none}}
+  
   header {padding:10px 3%;gap:4px}
   header .actions {gap:4px}
   header .actions button {padding:7px 10px;font-size:14px}
@@ -171,11 +171,11 @@ body:has(dialog[open]) {overflow:hidden}
 #preferences #level {display:block;margin:12px 0 0}
 @media(min-width:681px){#preferences .side {position:sticky;top:0;align-self:start;height:100%}}
 @media(max-width:680px){#preferences nav button {padding:6px 2px} #tabs button:last-child{grid-column:1/-1}}
-@media(max-width:410px){#preferences nav svg{display:none}}
+
 </style>
 </head>
 <body>
-<header><a href="/">entrupe<span>.</span></a><div class="actions"><button id="settings" hidden>Settings</button><button id="logout" hidden>Sign out</button></div></header>
+<header><a href="/">entrupe<span>.</span></a><div class="actions"><button id="settings" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2.1 1.2 2.6-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.6-.7-2.1 1.2L14 22h-4l-.6-2.6-2.1-1.2-2.6.7-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.6.7 2.1-1.2zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg>Settings</button><button id="logout" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Sign out</button></div></header>
 <main>
 <aside id="backup" hidden>Save this one-time recovery code in your password manager before leaving. It is the only way to reset your password.
 <code id="backup-code"></code><button id="dismiss">I saved it</button></aside>
@@ -184,11 +184,12 @@ body:has(dialog[open]) {overflow:hidden}
 <div class="side">
 <h1 id="preferences-title">Settings</h1>
 <nav aria-label="Settings">
-<button data-pane="Account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>Account</button>
-<button data-pane="Privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Privacy</button>
-<button data-pane="Security"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6ZM8 12l3 3 5-6"/></svg>Security</button>
-<button data-pane="Sources">Sources</button>
-<button data-pane="Connections"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 15l6-6M8 9l-3 3a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg>Connections</button><button data-pane="Plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3ZM3 10h18M7 15h3"/></svg>My plan</button><button data-pane="Usage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V4M19 19v-6"/></svg>Usage</button>
+<button aria-controls="Account" data-pane="Account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>Account</button>
+<button aria-controls="Security" data-pane="Security"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6ZM8 12l3 3 5-6"/></svg>Security</button>
+<button aria-controls="Privacy" data-pane="Privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Privacy</button>
+<button aria-controls="Sources" data-pane="Sources"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2-2h4l2 2h4v14H3zM3 10h18"/></svg>Sources</button>
+<button aria-controls="Plan" data-pane="Plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3ZM3 10h18M7 15h3"/></svg>My plan</button>
+<button aria-controls="Usage" data-pane="Usage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V4M19 19v-6"/></svg>Usage</button>
 </nav></div>
 <button id="close-settings" aria-label="Close settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
 <div class="content">
@@ -196,41 +197,42 @@ body:has(dialog[open]) {overflow:hidden}
 <h2>Account</h2>
 <div class="row"><div id="initials"></div><div class="identity"><strong id="display-name"></strong><p id="account-name"></p></div><button data-edit="username">Edit URL</button></div>
 <div class="row"><div>Portfolio<p><b id="visibility"></b> <a id="public-link" hidden target="_blank" rel="noopener">View page ↗</a></p></div><button id="manage-profile">Edit portfolio</button></div>
-<div class="row">Sign out of this device<button id="sign-out">Sign out</button></div>
-<div class="row"><div>Delete account<p>Permanently remove your portfolio and Studio notes.</p></div><button class="danger" data-edit="delete">Delete</button></div>
+<form id="brand-form" hidden><label>Custom portfolio footer<input id="brand-input" maxlength="50" placeholder="Leave blank for Entrupe branding"></label><button>Save footer</button><output role="status"></output></form>
+<div class="row"><div>Delete account<p>This permanently removes your portfolio and private notes.</p></div><button class="danger" data-edit="delete">Delete…</button></div>
 </div>
 <div id="Privacy" hidden>
 <form id="privacy">
 <h2>Privacy</h2>
 <fieldset disabled>
-<label class="row"><div>Public portfolio<p>Anyone with your link can view your saved portfolio and use its chat.</p></div><input type="checkbox" role="switch" name="published"></label>
-<label class="row"><div>Social links<p>Show GitHub and LinkedIn on your public page.</p></div><input type="checkbox" role="switch" name="links"></label>
-<label class="row"><div>Experience downloads<p>Let visitors download your experience as a text file.</p></div><input type="checkbox" role="switch" name="downloads"></label>
+<label class="row"><div>Public portfolio<p>Anyone with your link can view your saved portfolio and use its chat.</p></div><input type="checkbox" role="switch" aria-label="Public portfolio" name="published"></label>
+<label class="row"><div>Social links<p>Show GitHub and LinkedIn on your public page.</p></div><input type="checkbox" role="switch" aria-label="Social links" name="links"></label>
+<label class="row"><div>Experience downloads<p>Let visitors download your experience as a text file.</p></div><input type="checkbox" role="switch" aria-label="Experience downloads" name="downloads"></label>
 <p>Public chat can still quote your experience and generate résumés when downloads are off.</p>
 <button class="primary">Save changes</button>
 </fieldset><output role="status"></output></form></div>
 <div id="Security" hidden><h2>Security</h2>
 <div class="row"><div>Password<p>Use a unique password with at least 12 characters.</p></div><button data-edit="password">Change password</button></div>
 <div class="row"><div>Account email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
-<p id="mail-help"></p></div>
-<div id="Sources" hidden><h2>Sources</h2><p>Manage the material you use in your knowledge and portfolio.</p><div data-source-manager></div><p>Only the extracted source text is stored. Review your Knowledge before publishing.</p></div>
-<div id="Connections" hidden><h2>Connections</h2><p id="connect-hint">Verify an account email under Security to connect a sign-in method.</p>
+<p id="mail-help"></p>
+<h3>Sign-in methods</h3>
+<p id="connect-hint">Verify your email to link another sign-in method.</p>
 <div id="connected" hidden>
 <p id="connected-list"></p>
-<p>Use the same verified email to connect another sign-in method. If you joined with Google or GitHub, set a password before making changes that require one.</p>
+<p id="provider-help">Use your verified account email when linking another provider.</p>
 <div id="connect-options"></div>
-<button id="set-password">Email a password setup link</button>
+<button id="set-password" type="button">Send password setup link</button>
 </div></div>
+<div id="Sources" hidden><h2>Sources</h2><div data-source-manager></div><p>Studio saves extracted text, not the original file. Review your Knowledge before publishing.</p></div>
+
 <div id="Plan" hidden><h2>My plan</h2>
 <strong id="level">Loading…</strong><p id="price"></p>
-<div class="row"><div>Monthly usage<p id="credit"></p></div><button id="see-usage">Usage</button></div>
-<a href="/pricing">Compare plans ↗</a>
-<p id="plan-description">Pro · $15/month for more AI usage, project interviews, job-fit analysis, analytics and branding. A pack of three résumés costs $9.99.</p><p id="availability"></p><p id="founders"></p><div id="offers"></div>
+<a href="/pricing">Compare plans</a>
+<p id="plan-description"></p><p id="availability"></p><p id="founders"></p><div id="offers"></div>
 <p role="status" id="billing-error"></p><div id="receipts"></div>
-<form id="brand-form" hidden><label>Custom portfolio footer<input id="brand-input" maxlength="50" placeholder="Leave blank for Entrupe branding"></label><button>Save branding</button></form>
-<label>Share Entrupe<input id="referral" readonly onclick="this.select()"></label><p id="ref-count"></p></div>
-<div id="Usage" hidden><h2>Usage</h2><p>Resets on the first of each month (UTC). Each AI answer counts once.</p>
-<div id="meters"></div><p id="stats"></p><button id="see-plan">My plan</button></div>
+
+<label>Referral link<input id="referral" readonly onclick="this.select()"></label><button type="button" id="copy-referral" disabled>Copy link</button><p id="ref-count"></p></div>
+<div id="Usage" hidden><h2>Usage</h2><p>Monthly limits reset on the first day of each month (UTC).</p>
+<div id="meters"></div><p id="credit"></p><h3>Portfolio activity</h3><p id="stats"></p></div>
 <output id="settings-message" role="status"></output>
 </div>
 <dialog aria-labelledby="mail-title"><h2 id="mail-title">Account email</h2>
@@ -302,7 +304,7 @@ body:has(dialog[open]) {overflow:hidden}
 <div id="source">
 <h2>Your sources</h2>
 <div data-source-manager></div>
-<p>Upload a PDF, Word document (.docx), Markdown or text file up to 5 MB, or paste your experience below.</p>
+<p>Upload a file up to 5 MB or paste your experience below.</p>
 <input id="upload" type="file" aria-label="Upload résumé" accept=".pdf,.docx,.md,.markdown,.txt" hidden>
 <label>Review source text<textarea id="raw" rows="10" maxlength="32000" placeholder="Paste your professional background here"></textarea></label>
 <p id="filename"></p>
@@ -358,31 +360,31 @@ body:has(dialog[open]) {overflow:hidden}
 <template id="source-manager-template">
   <div class="source-manager">
     <div class="source-manager-toolbar">
-      <strong>Portfolio sources</strong>
+      <strong>Source status</strong>
       <details class="source-menu">
         <summary class="source-menu-toggle">Add source</summary>
         <div class="source-menu-options">
-          <button type="button" data-source-action="upload" aria-label="Upload a document"><span class="source-icon" aria-hidden="true">CV</span><span>Upload a document</span></button>
-          <button type="button" data-source-action="paste" aria-label="Paste experience"><span class="source-icon" aria-hidden="true">TX</span><span>Paste experience</span></button>
-          <button type="button" data-source-action="current" aria-label="Use current background"><span class="source-icon" aria-hidden="true">PF</span><span>Use current background</span></button>
-          <button type="button" data-source-action="links" aria-label="Add professional links"><span class="source-icon" aria-hidden="true">↗</span><span>Add professional links</span></button>
+          <button type="button" data-source-action="upload" aria-label="Upload a document"><span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H5V3h1M14 3v6h5M9 13h6M9 17h4"/></svg></span><span>Upload a document</span></button>
+          <button type="button" data-source-action="paste" aria-label="Paste experience"><span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 10h10M5 15h14M5 20h8"/></svg></span><span>Paste experience</span></button>
+          <button type="button" data-source-action="current" aria-label="Use current background"><span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2-2h4l2 2h4v14H3zM3 10h18"/></svg></span><span>Use current background</span></button>
+          <button type="button" data-source-action="links" aria-label="Add professional links"><span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6M8 9l-3 3a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg></span><span>Add professional links</span></button>
         </div>
       </details>
     </div>
     <div class="source-card" data-source-card="document">
-      <span class="source-icon">CV</span><div class="source-card-info"><strong>Résumé or document</strong><p>PDF, Word, Markdown or text</p></div>
+      <span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H5V3h1M14 3v6h5M9 13h6M9 17h4"/></svg></span><div class="source-card-info"><strong>Résumé or document</strong><p>PDF, Word, Markdown or text</p></div>
       <span class="source-state" data-source-status="document">Not added</span>
       <button type="button" data-source-action="upload">Upload</button>
     </div>
     <div class="source-card" data-source-card="text">
-      <span class="source-icon">TX</span><div class="source-card-info"><strong>Experience text</strong><p>Review or paste your professional background</p></div>
+      <span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 10h10M5 15h14M5 20h8"/></svg></span><div class="source-card-info"><strong>Experience text</strong><p>Paste or review your background</p></div>
       <span class="source-state" data-source-status="text">Not added</span>
-      <button type="button" data-source-action="paste">Edit</button>
+      <button type="button" data-source-action="paste" aria-label="Edit experience text">Edit</button>
     </div>
     <div class="source-card" data-source-card="links">
-      <span class="source-icon">↗</span><div class="source-card-info"><strong>Professional links</strong><p>GitHub and LinkedIn profile links</p></div>
+      <span class="source-icon" aria-hidden="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6-6M8 9l-3 3a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg></span><div class="source-card-info"><strong>Professional links</strong><p>GitHub and LinkedIn profile links</p></div>
       <span class="source-state" data-source-status="links">Not added</span>
-      <button type="button" data-source-action="links">Edit</button>
+      <button type="button" data-source-action="links" aria-label="Edit professional links">Edit</button>
     </div>
   </div>
 </template>
