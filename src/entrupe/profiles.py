@@ -8,12 +8,13 @@ from pathlib import Path
 from time import time
 
 from fastapi import BackgroundTasks, APIRouter, HTTPException, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
 
 from . import studio, oauth, usage, billing, career
+from .domains import SITE
 from .agent import published_agent
 
 
@@ -123,7 +124,7 @@ def send_link(address, purpose, token, handle):
     if purpose == "register":
         title = "Finish creating your Entrupe account"
     recipient = "" if purpose == "register" else f" for @{handle}"
-    link = f"https://ericentrup.com/studio?mode={purpose}#{token}"
+    link = f"{SITE}/studio?mode={purpose}#{token}"
     payload = {"from": os.environ["RESEND_FROM"], "to": [address], "subject": title,
                "text": f"{title}{recipient} using this link within 30 minutes:\n\n{link}\n\n"
                        "If you didn't request this, ignore this message."}
@@ -362,11 +363,7 @@ def profile(row):
 
 
 @router.get("/studio")
-def page(request: Request):
-    # Keep Studio sessions on the host registered for OAuth and billing returns.
-    if request.url.hostname in {"entrupe.com", "www.entrupe.com"}:
-        target = request.url.replace(scheme="https", netloc="ericentrup.com")
-        return RedirectResponse(str(target), status_code=307, headers={"Cache-Control": "no-store"})
+def page():
     return FileResponse(STATIC_DIR / "studio.html")
 
 

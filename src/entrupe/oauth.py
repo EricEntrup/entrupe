@@ -9,6 +9,8 @@ from time import time
 from urllib.parse import urlencode
 from urllib.request import Request as HTTPRequest, urlopen
 
+from .domains import SITE
+
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -101,7 +103,7 @@ def redirect_to(url):
 
 
 def callback_url(provider):
-    return f"https://ericentrup.com/api/auth/{provider}/callback"
+    return f"{SITE}/api/auth/{provider}/callback"
 
 
 def install(router, database, normalize_email, password_hash, throttle):

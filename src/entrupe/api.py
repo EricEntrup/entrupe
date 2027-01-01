@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from .domains import primary_domain
 from .agent import get_agent
 from .profiles import public_router, router
 from .sources import document_paths, github_tools
@@ -41,6 +42,8 @@ app.add_middleware(
     same_site="lax",
     https_only=bool(os.getenv("RENDER")),
 )
+
+app.middleware("http")(primary_domain)
 
 if db_path := os.getenv("PORTFOLIO_DB"):
     if os.getenv("RENDER") and (

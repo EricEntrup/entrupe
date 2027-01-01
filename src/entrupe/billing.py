@@ -16,8 +16,8 @@ from pathlib import Path
 from starlette.concurrency import run_in_threadpool
 
 from . import usage
+from .domains import SITE
 
-SITE = "https://ericentrup.com"
 PRICES = {
     "pro": (1500, "Entrupe Pro"),
     "founding": (9900, "Entrupe Pro · one year"),
