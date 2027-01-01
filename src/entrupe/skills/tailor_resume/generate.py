@@ -63,22 +63,34 @@ def accomplishments(body: str, posting: str) -> list[str]:
     return sorted(statements, key=lambda s: -len(terms.intersection(re.findall(r"\w+", s.lower()))))
 
 
-def supported_bullet(proposed: str, original: str) -> str:
-    """Allow concise edits but fall back to source wording for new claims or metrics."""
-    def facts(text):
-        tokens = re.findall(r"\d[\d,.]*%?|\w+", text.lower())
-        return {word.rstrip(".,") for word in tokens if len(word) > 3 or word[0].isdigit()}
+def normalize_roles(source: str) -> str:
+    """Recognize pasted job headings without requiring Markdown."""
+    source = source.replace("\r\n", "\n")
+    return re.sub(
+        r"(?m)^(?!#|[-*•] )([^\n]{2,95}?)[ \t]+[—–|-][ \t]+([^\n]{1,90}?)[ \t]+"
+        r"\(([^()\n]*\b(?:19|20)\d{2}[^()\n]*)\)[ \t]*$",
+        r"### \1 — \2 (\3)", source,
+    )
 
-    if facts(proposed) <= facts(original) and len(proposed) >= 40:
-        return proposed
-    return original
+
+def evidence_profile(experience):
+    """Promote source statements, never job requirements, into the summary."""
+    statements = []
+    for job in experience:
+        bullets = job["bullets"]
+        if len(bullets) > 1 and len(bullets[0]) <= 200:
+            statement = bullets.pop(0)
+            statements.append(statement if statement.endswith((".", "!", "?")) else statement + ".")
+        if len(statements) == 2:
+            break
+    return " ".join(statements) or experience[0]["bullets"][0]
 
 
 def tailor(posting: str, candidate: dict | None = None):
     from ...agent import openrouter_model
 
     if candidate:
-        source = candidate["bio"]
+        source = normalize_roles(candidate["bio"])
     else:
         path = document_paths().get("resume")
         if not path:
@@ -91,7 +103,7 @@ def tailor(posting: str, candidate: dict | None = None):
     for section in sections[1:]:
         title, _, body = section.partition("\n")
         body = body.split("\n## ")[0].strip()
-        if " — " in title and title.endswith(")"):
+        if " — " in title and title.endswith(")") and accomplishments(body, posting):
             jobs[len(jobs) + 1] = (title, body)
         elif title.startswith("Education"):
             degrees = [
@@ -142,8 +154,8 @@ def tailor(posting: str, candidate: dict | None = None):
             if key in used or item.source_line > len(lines[item.role]):
                 continue
             source_line = lines[item.role][item.source_line - 1]
-            if len(source_line) >= 12 and item.text not in verified[item.role]:
-                verified[item.role].append(supported_bullet(item.text, source_line))
+            if len(source_line) >= 12 and source_line not in verified[item.role]:
+                verified[item.role].append(source_line)
                 used.add(key)
         missing = [number for number, bullets in verified.items() if not bullets]
         if not missing:
@@ -163,7 +175,7 @@ def tailor(posting: str, candidate: dict | None = None):
     return {
         "name": candidate["name"] if candidate else source.splitlines()[0].lstrip("# "),
         "target": draft.target,
-        "profile": draft.profile,
+        "profile": evidence_profile(experience),
         "experience": experience,
         "skills": [skill for skill in draft.skills if skill in skills or (not skills and skill in source)],
         "degrees": degrees,

@@ -270,3 +270,14 @@ def test_private_career_tools(client, monkeypatch):
         assert db.execute("SELECT name FROM portfolios WHERE handle='demo'").fetchone()[0] == "Demo"
     counts = client.get("/api/billing").json()["usage"]
     assert counts["private"] == 2 and counts["interview"] == counts["resume"] == 1
+
+
+def test_pasted_roles_and_source_only_profile():
+    from entrupe.skills.tailor_resume.generate import normalize_roles, evidence_profile
+    source = "Engineer — Labs (2021–present)\nBuilt Python APIs.\nDeveloper - Tools (2018–2021)\nMaintained SQL."
+    normalized = normalize_roles(source)
+    assert normalized.count("### ") == 2
+    assert normalize_roles(normalized) == normalized
+    jobs = [{"bullets": ["Built Python APIs.", "Led the migration."]}, {"bullets": ["Maintained SQL."]}]
+    assert evidence_profile(jobs) == "Built Python APIs."
+    assert all(job["bullets"] for job in jobs)

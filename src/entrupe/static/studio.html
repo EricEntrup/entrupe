@@ -88,6 +88,7 @@ body:has(dialog[open]) {overflow:hidden}
     border: 0;
     padding: 0;
     background: #f5f7f7;
+    width: 8.5in;
     max-width: 96vw;
     max-height: 94dvh;
     border-radius: 12px;
@@ -131,8 +132,10 @@ body:has(dialog[open]) {overflow:hidden}
 @media print {
     body:has(#preview[open]) { display: block; margin: 0; height: auto; }
     body:has(#preview[open]) > :not(#preview), #preview .actions, #review { display: none; }
+    body:has(#preview[open]) { overflow: visible; }
     #preview[open] {
         position: static;
+        width: 8.5in;
         max-width: none;
         max-height: none;
         overflow: visible;
