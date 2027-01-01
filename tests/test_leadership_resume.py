@@ -33,3 +33,31 @@ def test_rank_verified_evidence(monkeypatch, target):
     assert set(bullets + [result["profile"]]) == {build, lead, launch}
     if target == "Director of AI":
         assert bullets[0] == launch
+
+
+@pytest.mark.parametrize("supported,cohesive", [(True, True), (False, True), (True, False)])
+def test_narrative_review(monkeypatch, supported, cohesive):
+    model = Mock()
+    monkeypatch.setattr(agent, "openrouter_model", lambda name: model)
+    profile = ("I guide engineers at Example through delivery. At Studio, I apply that "
+               "experience to shaping product strategy for a new platform.")
+    writer, reviewer = Mock(), Mock()
+    model.with_structured_output.side_effect = [writer, reviewer]
+    writer.invoke.return_value = resume.Draft(
+        target="Director of AI", profile=profile, skills=[],
+        highlights=[resume.Highlight(role=n, source_line=1, text="Ignored") for n in (1, 2)],
+    )
+    reviewer.invoke.return_value = resume.ProfileReview(supported=supported, cohesive=cohesive)
+    source = ("### Lead — Example (2020–Present)\nGuided engineers through delivery.\n"
+              "### Founder — Studio (2025–Present)\nLed product strategy for a new platform.")
+    result = resume.tailor("Director of AI with hiring authority", {"name": "Test", "bio": source})
+    assert (result["profile"] == profile) == (supported and cohesive)
+    assert "hiring authority" not in str(reviewer.invoke.call_args)
+    assert result["experience"][0]["bullets"] == ["Guided engineers through delivery."]
+
+
+def test_unsupported_metric():
+    model = Mock()
+    text = "I led the research team through deployment and grew our sales by 50% in one year."
+    assert resume.reviewed_profile(model, text, '{"positions": {}}') is None
+    model.with_structured_output.assert_not_called()
