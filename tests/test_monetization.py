@@ -195,3 +195,19 @@ def test_meter_and_report(client, monkeypatch):
     row = client.get("/api/billing/report").json()["usage"][0]
     assert (row["activities"], row["input_tokens"], row["output_tokens"]) == (1, 4, 6)
     assert row["reported_usd"] == 0.001 and row["unpriced_calls"] == 1
+
+
+def test_live_transition(client, monkeypatch):
+    purchase(client, monkeypatch, "pack")
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_mock")
+    monkeypatch.setenv("BILLING_LIVE", "1")
+    result = client.get("/api/billing").json()
+    assert not any(result[k] for k in ("credits", "history", "customer", "pro"))
+    def live_mock(path, *_):
+        return {"id": "live_" + path, "url": "https://checkout.stripe.com/mock"}
+
+    monkeypatch.setattr(billing, "stripe", live_mock)
+    assert client.post("/api/billing/checkout/pro").is_success
+    with profiles.database() as db:
+        row = usage.member(db, "demo")
+        assert row["billing_mode"] == "live" and not row["credits"]

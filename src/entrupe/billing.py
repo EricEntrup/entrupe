@@ -92,6 +92,12 @@ def checkout(database, owner, request, sku):
         if not available(db, user["handle"]):
             raise HTTPException(403, "Checkout unavailable.")
         row = usage.member(db, user["handle"])
+        if mode() == "live" and row["billing_mode"] == "test":
+            # Keep the audit trail, but never reuse sandbox identifiers or grants.
+            db.execute("""UPDATE members SET customer=NULL,billing_mode=NULL,
+                subscription=NULL,expires=0,founding=0,cancel=0,credits=0
+                WHERE id=? AND billing_mode='test'""", (row["id"],))
+            row = usage.member(db, user["handle"])
         if row["customer"] and row["billing_mode"] != mode():
             raise HTTPException(
                 409, "Contact support before switching billing environments."
@@ -106,12 +112,12 @@ def checkout(database, owner, request, sku):
         if sku != "pack" and (usage.paid(row) or row["subscription"]):
             raise HTTPException(409, "Manage your existing plan first.")
         if db.execute(
-            "SELECT 1 FROM orders WHERE member=? AND status='open' AND (expires>? OR checkout IS NOT NULL)",
-            (row["id"], now),
+            "SELECT 1 FROM orders WHERE member=? AND mode=? AND status='open' AND (expires>? OR checkout IS NOT NULL)",
+            (row["id"], mode(), now),
         ).fetchone():
             session = db.execute(
-                "SELECT checkout,sku FROM orders WHERE member=? AND status='open' AND (expires>? OR checkout IS NOT NULL)",
-                (row["id"], now),
+                "SELECT checkout,sku FROM orders WHERE member=? AND mode=? AND status='open' AND (expires>? OR checkout IS NOT NULL)",
+                (row["id"], mode(), now),
             ).fetchone()
             if session and session["checkout"] and session["sku"] == sku:
                 db.commit()
@@ -329,7 +335,7 @@ def install(router, database, owner):
     @router.get("/api/plans")
     def plans():
         with database() as db:
-            return {"live": mode() == "live", "seats": remaining(db)}
+            return {"live": mode() == "live", "seats": remaining(db) if mode() == "live" else 100}
 
     @router.get("/pricing")
     def pricing(request: Request):
@@ -412,12 +418,14 @@ def install(router, database, owner):
             ).fetchone()
             history = db.execute(
                 """SELECT created,amount,sku,status FROM orders WHERE member=?
-                AND status IN ('paid','refunded') ORDER BY created DESC LIMIT 12""",
-                (key,),
+                AND mode=? AND status IN ('paid','refunded') ORDER BY created DESC LIMIT 12""",
+                (key, mode()),
             ).fetchall()
             referrals = db.execute(
                 "SELECT count(*) FROM members WHERE referrer=?", (key,)
             ).fetchone()[0]
+            if row["billing_mode"] == "test" and mode() != "test":
+                row = dict(row, customer=None, expires=0, founding=0, cancel=0, credits=0)
             return dict(
                 pro=usage.paid(row),
                 expires=max(row["expires"], row["founding"]),
