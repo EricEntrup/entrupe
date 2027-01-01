@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portfolio studio · entrupe</title>
-<link rel="stylesheet" href="/static/studio.css?v=knowledge1">
-<script defer src="/static/resume-view.js?v=1"></script>
-<script defer src="/static/studio.js?v=alias1"></script>
+<link rel="stylesheet" href="/static/studio.css?v=sources2">
+<script defer src="/static/resume-view.js?v=shared1"></script>
+<script defer src="/static/studio.js?v=sources2"></script>
 <style>
 #account:is([data-mode="login"],[data-mode="recover"]) p,
 #account[data-mode="signup"] #forgot, #account[data-mode="recover"] #forgot { display:none; }
@@ -187,6 +187,7 @@ body:has(dialog[open]) {overflow:hidden}
 <button data-pane="Account"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>Account</button>
 <button data-pane="Privacy"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Privacy</button>
 <button data-pane="Security"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6ZM8 12l3 3 5-6"/></svg>Security</button>
+<button data-pane="Sources">Sources</button>
 <button data-pane="Connections"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 15l6-6M8 9l-3 3a5 5 0 0 0 7 7l3-3M16 15l3-3a5 5 0 0 0-7-7L9 8"/></svg>Connections</button><button data-pane="Plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v14H3ZM3 10h18M7 15h3"/></svg>My plan</button><button data-pane="Usage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V9M12 19V4M19 19v-6"/></svg>Usage</button>
 </nav></div>
 <button id="close-settings" aria-label="Close settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
@@ -212,6 +213,7 @@ body:has(dialog[open]) {overflow:hidden}
 <div class="row"><div>Password<p>Use a unique password with at least 12 characters.</p></div><button data-edit="password">Change password</button></div>
 <div class="row"><div>Account email<p id="mail-status">Loading…</p></div><button data-edit="mail">Manage email</button></div>
 <p id="mail-help"></p></div>
+<div id="Sources" hidden><h2>Sources</h2><p>Manage the material you use in your knowledge and portfolio.</p><div data-source-manager></div><p>Only the extracted source text is stored. Review your Knowledge before publishing.</p></div>
 <div id="Connections" hidden><h2>Connections</h2><p id="connect-hint">Verify an account email under Security to connect a sign-in method.</p>
 <div id="connected" hidden>
 <p id="connected-list"></p>
@@ -298,14 +300,15 @@ body:has(dialog[open]) {overflow:hidden}
 <p role="status" id="task-info"></p><button type="button" hidden id="reopen">View résumé again</button>
 <div id="task-result"></div><button hidden id="restart-task">New interview</button><button hidden id="append-answer">Copy result to Knowledge draft</button></div>
 <div id="source">
-<h2>Start with your résumé</h2>
+<h2>Your sources</h2>
+<div data-source-manager></div>
 <p>Upload a PDF, Word document (.docx), Markdown or text file up to 5 MB, or paste your experience below.</p>
-<input id="upload" type="file" aria-label="Upload résumé" accept=".pdf,.docx,.md,.markdown,.txt">
+<input id="upload" type="file" aria-label="Upload résumé" accept=".pdf,.docx,.md,.markdown,.txt" hidden>
 <label>Review source text<textarea id="raw" rows="10" maxlength="32000" placeholder="Paste your professional background here"></textarea></label>
 <p id="filename"></p>
 <p>Remove private details before continuing. Build draft sends this text to OpenRouter and creates a private proposal. Only the extracted text is saved.</p>
 <button id="build" class="primary">Build draft</button>
-<button id="use-current">Use current background</button>
+<button id="use-current" type="button" hidden>Use current background</button>
 </div>
 <div id="notes" hidden>
 <h2>Review your knowledge</h2>
@@ -351,5 +354,37 @@ body:has(dialog[open]) {overflow:hidden}
             <p id="review"></p>
             <article id="sheet"></article>
         </dialog>
-        </body>
+        
+<template id="source-manager-template">
+  <div class="source-manager">
+    <div class="source-manager-toolbar">
+      <strong>Portfolio sources</strong>
+      <details class="source-menu">
+        <summary class="source-menu-toggle">Add source</summary>
+        <div class="source-menu-options">
+          <button type="button" data-source-action="upload" aria-label="Upload a document"><span class="source-icon" aria-hidden="true">CV</span><span>Upload a document</span></button>
+          <button type="button" data-source-action="paste" aria-label="Paste experience"><span class="source-icon" aria-hidden="true">TX</span><span>Paste experience</span></button>
+          <button type="button" data-source-action="current" aria-label="Use current background"><span class="source-icon" aria-hidden="true">PF</span><span>Use current background</span></button>
+          <button type="button" data-source-action="links" aria-label="Add professional links"><span class="source-icon" aria-hidden="true">↗</span><span>Add professional links</span></button>
+        </div>
+      </details>
+    </div>
+    <div class="source-card" data-source-card="document">
+      <span class="source-icon">CV</span><div class="source-card-info"><strong>Résumé or document</strong><p>PDF, Word, Markdown or text</p></div>
+      <span class="source-state" data-source-status="document">Not added</span>
+      <button type="button" data-source-action="upload">Upload</button>
+    </div>
+    <div class="source-card" data-source-card="text">
+      <span class="source-icon">TX</span><div class="source-card-info"><strong>Experience text</strong><p>Review or paste your professional background</p></div>
+      <span class="source-state" data-source-status="text">Not added</span>
+      <button type="button" data-source-action="paste">Edit</button>
+    </div>
+    <div class="source-card" data-source-card="links">
+      <span class="source-icon">↗</span><div class="source-card-info"><strong>Professional links</strong><p>GitHub and LinkedIn profile links</p></div>
+      <span class="source-state" data-source-status="links">Not added</span>
+      <button type="button" data-source-action="links">Edit</button>
+    </div>
+  </div>
+</template>
+</body>
 </html>
