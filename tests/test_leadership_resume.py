@@ -114,3 +114,46 @@ def test_shared_phrase_across_sentences():
             "a platform that turns professional experience into an interactive AI portfolio.")
     assert resume.repeats_profile(line, summary)
     assert not resume.repeats_profile("Launched an interactive AI portfolio platform for 400 engineers.", summary)
+
+
+def test_tenure_and_relevance():
+    from datetime import date
+
+    now = date(2027, 1, 1)
+    recent = "Founder — A (December 2026–Present)"
+    long = "Engineer — B (2020–Present)"
+    assert resume.tenure_years(recent, now) == pytest.approx(1 / 12)
+    assert resume.tenure_years(long, now) == 7
+    assert resume.tenure_years("Analyst — C (2018–2020)", now) == 2
+    assert resume.tenure_years("Engineer — D (undated)", now) == 1
+    history = {1: (recent, ""), 2: (long, ""), 3: ("Analyst — C (2018–2020)", "")}
+    lines = {1: ["Led product strategy for AI teams."] * 10,
+             2: ["Led product strategy for AI teams."] * 6, 3: ["Studied data."]}
+    assert resume.experience_budget(history, lines, "AI strategy", True, now) == {1: 3, 2: 5, 3: 1}
+    lines[2] = ["Prepared monthly reports."] * 6
+    assert resume.experience_budget(history, lines, "AI product strategy", True, now)[1] > 4
+
+
+def test_signup_is_not_implementation():
+    bare = "Integrated Stripe Checkout, subscription management and one-time purchases."
+    proof = "Built per-account usage tracking for model costs."
+    assert resume.accomplishments(bare + " " + proof, "Director of AI") == [proof]
+    assert not resume.accomplishments("Signed up for a vendor account.", "Engineer")
+    assert resume.accomplishments("Integrated checkout with idempotent webhooks.", "Engineer")
+
+
+@pytest.mark.parametrize("count", [39, 40, 50, 51])
+def test_summary_length(monkeypatch, count):
+    model = Mock()
+    monkeypatch.setattr(agent, "openrouter_model", lambda name: model)
+    writer, reviewer = Mock(), Mock()
+    model.with_structured_output.side_effect = [writer, reviewer, reviewer]
+    writer.invoke.return_value = resume.Draft(
+        target="Director", profile="word " * (count - 1) + "word.", skills=[],
+        highlights=[resume.Highlight(role=1, source_line=1)])
+    reviewer.invoke.side_effect = [
+        resume.ProfileReview(supported=True, cohesive=True),
+        resume.ProfileReview(supported=True, cohesive=True, correction="term " * 44 + "term.")]
+    source = "### Lead — Example (2020–Present)\n" + "Technical strategy and delivery. " * 20
+    result = resume.tailor("Director", {"name": "Test", "bio": source})
+    assert len(result["profile"].split()) == (count if 40 <= count <= 50 else 45)
