@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
 
+from . import studio
 from .agent import published_agent
 from .sources import document_paths
 
@@ -111,7 +112,7 @@ def recover(body: ResetCredentials, request: Request, response: Response):
 class Profile(BaseModel):
     name: str = Field(max_length=80)
     headline: str = Field(max_length=120)
-    bio: str = Field(max_length=8000)
+    bio: str = Field(max_length=24000)
     published: bool
     github: str = ""
     linkedin: str = ""
@@ -384,4 +385,5 @@ def format_evidence(answer: str, bio: str) -> str:
 
 
 
+studio.install(router, database, owner)
 router.include_router(public_router)
