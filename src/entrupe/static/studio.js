@@ -37,15 +37,19 @@ function edit(data) {
     });
     show("editor");
     byId("logout").hidden = false;
+    for (const field of ["name", "headline", "bio", "github", "linkedin"]) {
+        byId("profile").elements[field].value = data[field];
+    }
+    updateAccount(data);
+}
+
+function updateAccount(data) {
     if (byId("settings")) {
-        byId("settings").hidden = false;
+        byId("settings").hidden = byId("editor").hidden;
         byId("account-name").textContent = "@" + data.handle;
         byId("visibility").textContent = data.published ? "Published" : "Private draft";
         byId("public-link").hidden = !data.published;
         byId("public-link").href = "/p/" + data.handle;
-    }
-    for (const field of ["name", "headline", "bio", "github", "linkedin"]) {
-        byId("profile").elements[field].value = data[field];
     }
     byId("state").textContent = data.published ? "Published" : "Private draft";
     byId("publish").textContent = data.published ? "Update public page" : "Publish";
@@ -303,8 +307,61 @@ async function loadNotes() {
 const mode = new URLSearchParams(location.search).get("mode");
 if (mode !== "signup") byId("switch").click();
 
+function feedback(form, message, error = false) {
+    const output = form.querySelector("output");
+    output.classList.toggle("error", error);
+    output.textContent = message;
+}
+
+for (const operation of ["privacy", "username", "password", "delete"]) {
+    const form = byId(operation);
+    if (!form) continue;
+    form.onsubmit = async event => {
+        event.preventDefault();
+        const body = Object.fromEntries(new FormData(form));
+        const privacy = operation === "privacy";
+        if (privacy) {
+            for (const box of form.querySelectorAll("input")) body[box.name] = box.checked;
+        }
+        if (operation === "password" && body.new_password !== body.repeat)
+            return feedback(form, "The new passwords don’t match.", true);
+        delete body.repeat;
+        if (operation === "delete") {
+            if (body.confirmation !== current.handle)
+                return feedback(form, "Enter " + current.handle + " to confirm.", true);
+            if (!confirm("Permanently delete @" + current.handle + " and all saved portfolio data?")) return;
+        }
+        const button = form.querySelector("button");
+        button.disabled = true;
+        feedback(form, "Saving…");
+        try {
+            const result = await api("account/" + operation, privacy ? "PUT" : "POST", body);
+            if (result.deleted) return location.replace("/studio?mode=login");
+            Object.assign(current, result);
+            updateAccount(current);
+            if (!privacy) form.reset();
+            feedback(form, {privacy:"Privacy settings saved.", username:"Username updated to @" + current.handle + ".", password:"Password updated."}[operation]);
+        } catch (error) {
+            feedback(form, error.message, true);
+        } finally {
+            button.disabled = false;
+        }
+    };
+}
+
 function openSettings() {
     show("settings-panel");
+    const form = byId("privacy");
+    if (form) {
+        const controls = form.querySelector("fieldset");
+        controls.disabled = true;
+        feedback(form, "Loading…");
+        api("account/privacy").then(data => {
+            for (const box of form.querySelectorAll("input")) box.checked = data[box.name];
+            controls.disabled = false;
+            feedback(form, "");
+        }).catch(error => feedback(form, error.message, true));
+    }
     byId("settings").hidden = true;
 }
 
