@@ -329,7 +329,10 @@ def test_eric_alias_lifecycle(client, monkeypatch):
     public = dict(name="Demo", headline="Research", published=True,
                   bio="Built distributed training systems.", github="example")
     assert client.put("/api/me", json={**public, "published": False}).is_success
-    assert client.get("/api/p/eric").json().get("managed_sources")
+    for path in ("/eric", "/p/eric", "/api/p/eric"):
+        assert client.get(path).status_code == 404
+    for path in ("/api/chat", "/api/p/eric/chat"):
+        assert client.post(path, json={"message": "Show the profile"}).status_code == 404
     assert client.put("/api/me", json=public).is_success
     assert client.get("/eric").status_code == 200
     assert client.get("/api/p/eric").json() == client.get("/api/p/demo").json()
@@ -367,3 +370,23 @@ def test_eric_alias_lifecycle(client, monkeypatch):
         db.execute("DELETE FROM members WHERE id=?", (mid,))
         usage.member(db, "renamed")
     assert client.get("/eric").status_code == 404
+
+
+def test_isolated_demo(client, monkeypatch):
+    from types import SimpleNamespace
+    assert client.get("/demo").is_success
+    assert client.get("/eric").status_code == 404
+    info = client.get("/api/p/_demo").json()
+    assert info["demo"] and info["name"] == "Alex Morgan"
+    assert not info.get("connected_github") and not info["github"]
+    assert "4,800 cases" in info["bio"] and "Eric Entrup" not in info["bio"]
+    def fake(handle, name, headline, bio, *, connected_github):
+        assert handle == "_demo" and bio == info["bio"] and not connected_github
+        return SimpleNamespace(expire_idle=lambda: None, candidate=info, reset=lambda *_: None,
+                               ask=lambda *_: "Pilot [SOURCE 9]")
+    monkeypatch.setattr(profiles, "published_agent", fake)
+    answer = client.post("/api/p/_demo/chat", json={"message": "What was the impact?"})
+    assert "4,800" in answer.json()["response"].replace(chr(92), "")
+    assert client.post("/api/p/_demo/reset").is_success
+    assert client.get("/api/billing").json()["usage"].get("public", 0) == 0
+    assert client.get("/api/p/demo").status_code == 404

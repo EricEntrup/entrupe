@@ -43,8 +43,7 @@ def member(db, handle, ref=None):
     row = db.execute("SELECT * FROM members WHERE handle=?", (handle,)).fetchone()
     if row is None:
         if (
-            handle != "eric"
-            and not db.execute(
+            not db.execute(
                 "SELECT 1 FROM portfolios WHERE handle=?", (handle,)
             ).fetchone()
         ):
@@ -127,7 +126,7 @@ def reserve(db, row, kind, thread):
         "UPDATE usage_log SET state='failed' WHERE member=? AND state='busy' AND created<?",
         (key, now - 1800),
     )
-    limits = PRO if paid(row) or row["handle"] == "eric" else FREE
+    limits = PRO if paid(row) or row["handle"] == "_demo" else FREE
     credit = 0
     if totals(db, key).get(kind, 0) >= limits[kind]:
         if (

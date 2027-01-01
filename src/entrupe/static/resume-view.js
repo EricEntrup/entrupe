@@ -9,11 +9,11 @@ function previewResume(data,currentProfile) {
         el.textContent = value;
         sheet.append(el);
     }
-    line("small", currentProfile.headline);
+    line("small", currentProfile.demo ? "Fictional demo · " + currentProfile.headline : currentProfile.headline);
     line("h1", data.name);
     line("div", data.target);
     if (currentProfile.published || currentProfile.managed_sources) {
-        const path = currentProfile.handle ? "/p/" + currentProfile.handle : location.pathname;
+        const path = currentProfile.demo ? "/demo" : currentProfile.handle ? "/p/" + currentProfile.handle : location.pathname;
         line("a", location.host + path);
         sheet.lastChild.href = location.origin + path;
     }

@@ -6,7 +6,7 @@ const sendButton = document.querySelector("#send");
 const resetButton = document.querySelector("#reset");
 const main = document.querySelector("main");
 
-const handle = location.pathname.split("/").filter(Boolean).pop();
+const handle = location.pathname === "/demo" ? "_demo" : location.pathname.split("/").filter(Boolean).pop();
 const profileUrl = "/api/p/" + encodeURIComponent(handle);
 let currentProfile;
 const previewMode = location.pathname === "/static/index.html" && window.parent !== window;
@@ -214,9 +214,13 @@ function renderProfile(profile) {
     else if (profile.referral && credit.querySelector("a"))
         credit.querySelector("a").href = "/r/"+profile.referral;
     const name = profile.name.trim() || "Your name";
+    if (profile.demo) {
+        document.querySelector(".description").textContent =
+            "Alex is fictional. Ask about the support assistant, team leadership or a job description to try Entrupe.";
+    }
     const first = name.split(/\s+/)[0];
     document.title = name + " — AI Portfolio";
-    document.querySelector(".brand").textContent = name;
+    document.querySelector(".brand").textContent = profile.demo ? name + " · Demo" : name;
     document.querySelector("h1").textContent = name;
     document.querySelector(".avatar").textContent = name.split(/\s+/).slice(0, 2)
         .map(word => Array.from(word)[0]).join("").toUpperCase();
@@ -258,7 +262,12 @@ function renderProfile(profile) {
         }
         links.hidden = !links.childElementCount;
     }
-    const prompts = [
+    const prompts = profile.demo ? [
+        "Has Alex led a team building AI agents?",
+        "What did the support assistant improve?",
+        "How did Alex evaluate search quality?",
+        "Create a tailored résumé for a senior AI engineer leading a team working on retrieval, evaluation and model reliability."
+    ] : [
         "What is " + first + "’s professional background?",
         "Which projects stand out and why?",
         "What skills has " + first + " demonstrated?",
@@ -297,5 +306,5 @@ if (previewMode) {
             document.body.hidden = false;
         });
 } else {
-    location.replace("/eric");
+    location.replace("/demo");
 }

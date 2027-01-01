@@ -197,14 +197,10 @@ def published_agent(handle: str, name: str, headline: str, bio: str, *,
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     tools = [read_profile]
-    if handle == "eric" or connected_github:
+    if connected_github:
         github = github_tools()
         if github:
             tools.extend(github.as_tools())
-    if handle == "eric":
-        for key, path in document_paths().items():
-            if key != "resume":
-                tools.extend(DocumentTools(str(path), key).as_tools())
     agent = PortfolioAgent(
         model=model,
         tools=tools,

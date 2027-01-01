@@ -15,10 +15,11 @@ from uuid import uuid4
 
 from . import studio, oauth, usage, billing, career
 from .agent import published_agent
-from .sources import document_paths
 
-FEATURED = {"handle": "eric", "name": "Eric Entrup",
-            "headline": "Principal AI Research Engineer", "managed_sources": True}
+
+# This internal identifier cannot be chosen as a Studio username.
+DEMO_HANDLE = "_demo"
+DEMO_SOURCE = Path(__file__).parent / "data" / "default-resume.md"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -341,7 +342,7 @@ def studio_profile(db, row):
     if member["id"] == featured_member():
         data["public_path"] = "/eric"
         if not row["name"] and not row["headline"] and not row["bio"]:
-            data.update(name=FEATURED["name"], headline=FEATURED["headline"],
+            data.update(name="Eric Entrup", headline="Principal AI Research Engineer",
                         github="https://github.com/EricEntrup")
     return data
 
@@ -363,6 +364,11 @@ def profile(row):
 @router.get("/studio")
 def page():
     return FileResponse(STATIC_DIR / "studio.html")
+
+
+@public_router.get("/demo")
+def demo_page():
+    return portfolio_page(DEMO_HANDLE)
 
 
 @public_router.get("/eric")
@@ -498,7 +504,7 @@ def change_account(operation: str, body: AccountEdit, request: Request):
             published_agent.cache_clear()
             return {"deleted": True}
         if operation == "username" and body.username:
-            if body.username in (handle, FEATURED["handle"]):
+            if body.username in (handle, "eric"):
                 raise HTTPException(409, "Choose a different portfolio URL.")
             try:
                 for table in ["portfolios", *tables]:
@@ -556,9 +562,11 @@ def save(body: Profile, request: Request):
 
 
 def published(handle):
+    if handle == DEMO_HANDLE:
+        return dict(handle=handle, name="Alex Morgan", headline="Principal AI Engineer",
+                    bio=DEMO_SOURCE.read_text(encoding="utf-8"), demo=True,
+                    published=True, github="", linkedin="", downloads=True)
     if not os.getenv("PORTFOLIO_DB"):
-        if handle == "eric" and not featured_member():
-            return FEATURED
         raise HTTPException(404, "Portfolio unavailable.")
     with database() as db:
         if handle == "eric":
@@ -566,8 +574,8 @@ def published(handle):
                 """SELECT m.handle FROM portfolio_aliases a
                    LEFT JOIN members m ON m.id=a.member WHERE a.alias='eric'"""
             ).fetchone()
-            if binding is None:
-                return FEATURED
+            if not binding or not binding["handle"]:
+                raise HTTPException(404, "Portfolio unavailable.")
             handle = binding["handle"]
         row = db.execute(
             "SELECT * FROM portfolios WHERE handle=? AND published=1", (handle,)
@@ -602,6 +610,9 @@ def charge_question(handle):
     hour = int(time() // 3600)
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
+        if handle == DEMO_HANDLE:
+            # Keep request counters separate from all real accounts.
+            db.execute("INSERT OR IGNORE INTO portfolios(handle,published) VALUES(?,1)", (handle,))
         total = db.execute(
             "SELECT SUM(requests) FROM portfolios WHERE window=?", (hour,)
         ).fetchone()[0]
@@ -618,11 +629,6 @@ def charge_question(handle):
 
 
 def portfolio_agent(candidate):
-    if candidate.get("managed_sources"):
-        path = document_paths().get("resume")
-        if not path:
-            raise HTTPException(503, "Candidate profile unavailable.")
-        candidate = dict(candidate, bio=path.read_text(encoding="utf-8"))
     agent = published_agent(candidate["handle"], candidate["name"],
                             candidate["headline"], candidate["bio"],
                             connected_github=candidate.get("connected_github", False))
@@ -634,7 +640,7 @@ def portfolio_agent(candidate):
 def answer(handle: str, body: Question, request: Request):
     candidate = published(handle)
     handle = candidate["handle"]
-    if not candidate.get("managed_sources"):
+    if os.getenv("PORTFOLIO_DB"):
         charge_question(handle)
     agent = portfolio_agent(candidate)
     session = request.session.setdefault("thread_id", uuid4().hex)
