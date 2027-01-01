@@ -316,3 +316,54 @@ def test_resume_target(title, expected):
     draft = Draft(target=title, profile="Example", highlights=[
         dict(role=1, source_line=1, text="Built a service.")], skills=[])
     assert draft.target == expected
+
+
+def test_eric_alias_lifecycle(client, monkeypatch):
+    from types import SimpleNamespace
+
+    with profiles.database() as db:
+        mid = usage.member(db, "demo")["id"]
+    monkeypatch.setenv("ERIC_PORTFOLIO_MEMBER_ID", mid)
+    monkeypatch.setenv("COMPLIMENTARY_PRO_MEMBER_ID", mid)
+    assert client.get("/api/me").json()["public_path"] == "/eric"
+    public = dict(name="Demo", headline="Research", published=True,
+                  bio="Built distributed training systems.", github="example")
+    assert client.put("/api/me", json={**public, "published": False}).is_success
+    assert client.get("/api/p/eric").json().get("managed_sources")
+    assert client.put("/api/me", json=public).is_success
+    assert client.get("/eric").status_code == 200
+    assert client.get("/api/p/eric").json() == client.get("/api/p/demo").json()
+    assert client.get("/api/p/eric").json()["bio"] == public["bio"]
+    assert client.put("/api/studio/notes", json={"revision": 0, "text": "Private edits"}).is_success
+    assert client.get("/api/p/eric").json()["bio"] == public["bio"]
+    public["bio"] = "Published updated experience."
+    assert client.put("/api/me", json=public).is_success
+    privacy = dict(published=True, downloads=False, links=False)
+    assert client.put("/api/account/privacy", json=privacy).is_success
+    data = client.get("/api/p/eric").json()
+    assert "bio" not in data and not data["github"]
+    threads = []
+
+    def agent(candidate):
+        assert candidate["bio"] == public["bio"] and candidate["handle"] == "demo"
+        return SimpleNamespace(candidate=candidate, ask=lambda msg, thread: threads.append(thread) or "Example [SOURCE 1]",
+                               reset=threads.append)
+
+    monkeypatch.setattr(profiles, "portfolio_agent", agent)
+    for path in ("/api/p/eric/chat", "/api/p/demo/chat", "/api/chat"):
+        result = client.post(path, json={"message": "What changed?"})
+        assert public["bio"][:-1] in result.json()["response"]
+    assert client.post("/api/reset").is_success
+    assert len(set(threads)) == 1
+    assert client.get("/api/billing").json()["analytics"] == {"threads": 1, "questions": 3}
+    assert client.post("/api/account/username", json={"password":"testing-only-123","username":"renamed"}).is_success
+    assert client.get("/api/p/eric").json()["handle"] == "renamed"
+    assert client.put("/api/account/privacy", json={**privacy, "published": False}).is_success
+    assert client.get("/eric").status_code == client.get("/api/p/eric").status_code == 404
+    assert client.post("/api/chat", json={"message": "Hello"}).status_code == 404
+    assert client.put("/api/account/privacy", json=privacy).is_success
+    assert client.get("/eric").is_success
+    with profiles.database() as db:
+        db.execute("DELETE FROM members WHERE id=?", (mid,))
+        usage.member(db, "renamed")
+    assert client.get("/eric").status_code == 404

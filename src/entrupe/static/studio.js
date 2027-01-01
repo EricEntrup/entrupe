@@ -59,26 +59,29 @@ function edit(data) {
         byId("profile").elements[field].value = data[field];
     }
     updateAccount(data);
+    updateSyncNotice();
 }
 
 function updateAccount(data) {
+    const path = data.public_path || "/p/" + data.handle;
+    byId("publish-path").textContent = path;
     if (byId("settings")) {
         byId("settings").hidden = byId("editor").hidden;
         if (byId("initials")) {
             byId("display-name").textContent = data.name || data.handle;
             byId("initials").textContent = (data.name || data.handle).trim().split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
         }
-        byId("account-name").textContent = "/p/" + data.handle;
+        byId("account-name").textContent = data.public_path ? path + " · /p/" + data.handle : path;
         byId("delete-id").textContent = "Portfolio ID: " + data.handle;
         byId("visibility").textContent = data.published ? "Published" : "Private draft";
         byId("public-link").hidden = !data.published;
-        byId("public-link").href = "/p/" + data.handle;
+        byId("public-link").href = path;
     }
     byId("state").textContent = data.published ? "Published" : "Private draft";
     byId("publish").textContent = data.published ? "Update public page" : "Publish";
     byId("draft").textContent = data.published ? "Unpublish and save" : "Save draft";
     byId("share").hidden = !data.published;
-    byId("share").href = "/p/" + data.handle;
+    byId("share").href = path;
     byId("share").textContent = byId("share").href;
     byId("share").target = "_self";
 }
@@ -247,11 +250,18 @@ function view(id) {
     for (const name of ["source", "notes", "inbox", "career"]) byId(name).hidden = name !== id;
     byId("original").textContent = raw.value || "No source uploaded.";
     byId("notice").textContent = "";
+    if (id === "public") updateSyncNotice();
     if (id === "inbox") renderQuestions();
     if (id === "career" && !byId("draft-name").value) {
         byId("draft-name").value = byId("profile").elements.name.value.trim() || current.name || "";
     }
 }
+
+function updateSyncNotice() {
+    byId("sync-knowledge").hidden = !knowledge.value.trim() || background.value === knowledge.value;
+}
+byId("review-knowledge").onclick = () => view("notes");
+background.addEventListener("input", updateSyncNotice);
 
 function dirty() {
     byId("saved").textContent = "Unsaved changes";

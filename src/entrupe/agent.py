@@ -188,7 +188,8 @@ def get_agent() -> PortfolioAgent:
 
 
 @lru_cache(maxsize=16)
-def published_agent(handle: str, name: str, headline: str, bio: str) -> PortfolioAgent:
+def published_agent(handle: str, name: str, headline: str, bio: str, *,
+                    connected_github: bool = False) -> PortfolioAgent:
     @tool
     def read_profile() -> str:
         """Read the candidate's published background with line numbers."""
@@ -196,10 +197,11 @@ def published_agent(handle: str, name: str, headline: str, bio: str) -> Portfoli
 
     model = openrouter_model(os.getenv("OPENAI_MODEL") or "openai/gpt-4o-mini")
     tools = [read_profile]
-    if handle == "eric":
+    if handle == "eric" or connected_github:
         github = github_tools()
         if github:
             tools.extend(github.as_tools())
+    if handle == "eric":
         for key, path in document_paths().items():
             if key != "resume":
                 tools.extend(DocumentTools(str(path), key).as_tools())

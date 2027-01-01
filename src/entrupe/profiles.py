@@ -59,6 +59,8 @@ def database():
                 PRIMARY KEY(handle,purpose))""")
             oauth.schema(db)
             usage.schema(db)
+            db.execute("""CREATE TABLE IF NOT EXISTS portfolio_aliases (
+                alias TEXT PRIMARY KEY, member TEXT UNIQUE NOT NULL)""")
             yield db
     finally:
         db.close()
@@ -221,7 +223,7 @@ def register(body: LinkRequest, request: Request):
             raise HTTPException(409, "This email is already registered. Sign in instead.") from None
         usage.member(db,handle,request.session.get("ref"))
         request.session.update(owner=handle, token=token)
-        return profile(owner(request, db))
+        return studio_profile(db, owner(request, db))
 
 
 @router.post("/api/email/{purpose}")
@@ -329,6 +331,31 @@ def owner(request: Request, db):
     return row
 
 
+def featured_member():
+    return os.getenv("ERIC_PORTFOLIO_MEMBER_ID", "").strip()
+
+
+def studio_profile(db, row):
+    data = profile(row)
+    member = usage.member(db, row["handle"])
+    if member["id"] == featured_member():
+        data["public_path"] = "/eric"
+        if not row["name"] and not row["headline"] and not row["bio"]:
+            data.update(name=FEATURED["name"], headline=FEATURED["headline"],
+                        github="https://github.com/EricEntrup")
+    return data
+
+
+def activate_alias(db, handle):
+    # Bind on first publication, in the same transaction as the public snapshot.
+    # Keep the binding after unpublish/deletion so old content never returns.
+    member_id = featured_member()
+    if member_id:
+        db.execute("""INSERT OR IGNORE INTO portfolio_aliases(alias,member)
+                      SELECT 'eric',id FROM members WHERE id=? AND handle=?""",
+                   (member_id, handle))
+
+
 def profile(row):
     return {"handle": row["handle"], **Profile.model_validate(dict(row)).model_dump()}
 
@@ -336,6 +363,11 @@ def profile(row):
 @router.get("/studio")
 def page():
     return FileResponse(STATIC_DIR / "studio.html")
+
+
+@public_router.get("/eric")
+def featured_page():
+    return portfolio_page("eric")
 
 
 @public_router.get("/p/{handle}")
@@ -388,7 +420,7 @@ def account(tasks: BackgroundTasks, action: str, body: Credentials, request: Req
         ).rowcount:
             raise invalid
         request.session.update(owner=handle, token=token)
-        result = profile(owner(request, db))
+        result = studio_profile(db, owner(request, db))
         result["needs_email"] = not address
         return result
 
@@ -430,6 +462,8 @@ def update_privacy(body: Privacy, request: Request):
         db.execute("UPDATE portfolios SET published=? WHERE handle=?", (body.published, handle))
         db.execute("INSERT OR REPLACE INTO privacy VALUES(?,?,?)",
                    (handle, body.downloads, body.links))
+        if body.published:
+            activate_alias(db, handle)
         return {"published": body.published}
 
 
@@ -501,7 +535,7 @@ def logout(request: Request):
 def me(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     with database() as db:
-        return profile(owner(request, db))
+        return studio_profile(db, owner(request, db))
 
 
 @router.put("/api/me")
@@ -516,15 +550,25 @@ def save(body: Profile, request: Request):
             (body.name, body.headline, body.bio, body.published, body.github, body.linkedin,
              handle, request.session["token"]),
         )
-        return profile(owner(request, db))
+        if body.published:
+            activate_alias(db, handle)
+        return studio_profile(db, owner(request, db))
 
 
 def published(handle):
-    if handle == FEATURED["handle"]:
-        return FEATURED
     if not os.getenv("PORTFOLIO_DB"):
+        if handle == "eric" and not featured_member():
+            return FEATURED
         raise HTTPException(404, "Portfolio unavailable.")
     with database() as db:
+        if handle == "eric":
+            binding = db.execute(
+                """SELECT m.handle FROM portfolio_aliases a
+                   LEFT JOIN members m ON m.id=a.member WHERE a.alias='eric'"""
+            ).fetchone()
+            if binding is None:
+                return FEATURED
+            handle = binding["handle"]
         row = db.execute(
             "SELECT * FROM portfolios WHERE handle=? AND published=1", (handle,)
         ).fetchone()
@@ -540,6 +584,8 @@ def published(handle):
         if not options["links"]:
             data["github"] = data["linkedin"] = ""
         data["downloads"] = options["downloads"]
+        if plan["id"] == featured_member() and data["github"].lower() == "https://github.com/ericentrup":
+            data["connected_github"] = True
         return data
 
 
@@ -578,7 +624,8 @@ def portfolio_agent(candidate):
             raise HTTPException(503, "Candidate profile unavailable.")
         candidate = dict(candidate, bio=path.read_text(encoding="utf-8"))
     agent = published_agent(candidate["handle"], candidate["name"],
-                            candidate["headline"], candidate["bio"])
+                            candidate["headline"], candidate["bio"],
+                            connected_github=candidate.get("connected_github", False))
     agent.expire_idle()
     return agent
 
@@ -586,6 +633,7 @@ def portfolio_agent(candidate):
 @public_router.post("/api/p/{handle}/chat")
 def answer(handle: str, body: Question, request: Request):
     candidate = published(handle)
+    handle = candidate["handle"]
     if not candidate.get("managed_sources"):
         charge_question(handle)
     agent = portfolio_agent(candidate)
@@ -605,6 +653,7 @@ def answer(handle: str, body: Question, request: Request):
 @public_router.post("/api/p/{handle}/reset")
 def reset_profile(handle: str, request: Request):
     candidate = published(handle)
+    handle = candidate["handle"]
     if session := request.session.get("thread_id"):
         portfolio_agent(candidate).reset(f"{handle}:{session}")
         # A new conversation counts separately without resetting other portfolios.
@@ -614,6 +663,16 @@ def reset_profile(handle: str, request: Request):
             ids.pop(next(iter(ids)))
         ids[handle] = uuid4().hex
     return {"status": "ok"}
+
+
+@public_router.post("/api/chat")
+def featured_chat(body: Question, request: Request):
+    return answer("eric", body, request)
+
+
+@public_router.post("/api/reset")
+def featured_reset(request: Request):
+    return reset_profile("eric", request)
 
 
 def add_matching_passage(answer: str, question: str, bio: str) -> str:
