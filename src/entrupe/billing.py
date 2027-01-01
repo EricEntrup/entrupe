@@ -99,6 +99,8 @@ def create_session(database, row, email, now, sku, order, amount, title):
         "mode": "subscription" if sku == "pro" else "payment",
         "client_reference_id": order,
         "expires_at": now + 2100,
+        # Use standard Checkout even when the account defaults to Managed Payments.
+        "managed_payments[enabled]": "false",
         "payment_method_types[0]": "card",
         "success_url": SITE + "/studio?mode=plan&checkout=success",
         "cancel_url": SITE + "/studio?mode=plan&checkout=cancel",

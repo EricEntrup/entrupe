@@ -81,6 +81,8 @@ def purchase(client, monkeypatch, sku):
         if path.startswith("subscriptions/"):
             return sub
         assert path == "checkout/sessions"
+        assert fields["managed_payments[enabled]"] == "false"
+        assert fields["payment_method_types[0]"] == "card"
         session.update(
             client_reference_id=fields["client_reference_id"],
             amount_total=fields["line_items[0][price_data][unit_amount]"],
