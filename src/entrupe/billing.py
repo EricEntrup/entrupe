@@ -128,6 +128,8 @@ def checkout(database, owner, request, sku):
         if not available(db, user["handle"]):
             raise HTTPException(403, "Checkout unavailable.")
         row = usage.member(db, user["handle"])
+        if usage.complimentary(row):
+            raise HTTPException(409, "Your account already includes permanent Pro access.")
         if mode() == "live" and row["billing_mode"] == "test":
             # Keep the audit trail, but never reuse sandbox identifiers or grants.
             db.execute("""UPDATE members SET customer=NULL,billing_mode=NULL,
@@ -443,6 +445,7 @@ def install(router, database, owner):
                 row = dict(row, customer=None, expires=0, founding=0, cancel=0, credits=0)
             return dict(
                 pro=usage.paid(row),
+                complimentary=usage.complimentary(row),
                 expires=max(row["expires"], row["founding"]),
                 founding=row["founding"] > time(),
                 cancel=bool(row["cancel"]),

@@ -228,3 +228,20 @@ def test_restricted_key_requires_explicit_launch(client, monkeypatch):
     monkeypatch.setattr(billing, "stripe", denied)
     for _ in range(2):
         assert client.post("/api/billing/checkout/pack").status_code == 503
+
+
+def test_complimentary_pro(client, monkeypatch):
+    with profiles.database() as db:
+        member = usage.member(db, "demo")
+    monkeypatch.setenv("COMPLIMENTARY_PRO_MEMBER_ID", member["id"])
+    plan = client.get("/api/billing").json()
+    assert plan["pro"] and plan["complimentary"] and plan["limits"] == usage.PRO
+    assert not plan["history"] and not plan["founding"] and plan["seats"] == 100
+    assert plan["analytics"] is not None
+    assert client.put("/api/billing/brand", json={"label": "Demo"}).is_success
+    for product in billing.PRICES:
+        assert client.post("/api/billing/checkout/" + product).status_code == 409
+    assert not usage.paid(dict(member, id=uuid4().hex))
+    assert usage.paid(dict(member, handle="renamed"))
+    monkeypatch.delenv("COMPLIMENTARY_PRO_MEMBER_ID")
+    assert not client.get("/api/billing").json()["pro"]

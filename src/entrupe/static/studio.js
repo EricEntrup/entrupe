@@ -624,7 +624,13 @@ async function loadPlan() {
     actions.replaceChildren();
     byId("availability").textContent = !data.payments ? "Paid plans are in preview. Checkout is not open yet." :
         data.payments==="test" ? "Stripe test mode · Use test cards only." : "Pro renews monthly until canceled. Packs are one-time purchases.";
-    if (data.payments) {
+    byId("plan-description").hidden = data.complimentary;
+    byId("founders").hidden = data.complimentary;
+    if (data.complimentary) {
+        byId("price").textContent = "Complimentary · No expiration";
+        byId("availability").textContent = "All Pro features are included at no charge. Monthly usage limits apply.";
+    }
+    if (data.payments && !data.complimentary) {
         for (const [sku,label] of Object.entries(offers)) {
             if (sku !== "pack" && data.pro || sku==="founding" && !data.seats) continue;
             paymentAction(label,"checkout/"+sku,actions);

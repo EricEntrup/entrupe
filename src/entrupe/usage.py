@@ -60,7 +60,14 @@ def member(db, handle, ref=None):
     return row
 
 
+def complimentary(row):
+    # Use the persistent member ID, never a recyclable handle or email.
+    return row["id"] == os.getenv("COMPLIMENTARY_PRO_MEMBER_ID", "").strip()
+
+
 def paid(row):
+    if complimentary(row):
+        return True
     return (
         row["billing_mode"] != "test"
         or os.getenv("STRIPE_SECRET_KEY", "").startswith("sk_test_")
