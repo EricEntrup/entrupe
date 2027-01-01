@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator, ValidationInfo
 
 from uuid import uuid4
 
-from . import studio
+from . import studio, oauth
 from .agent import published_agent
 from .sources import document_paths
 
@@ -57,6 +57,7 @@ def database():
             db.execute("""CREATE TABLE IF NOT EXISTS mail_links (
                 handle TEXT, purpose TEXT, address TEXT, digest BLOB UNIQUE, expires INTEGER,
                 PRIMARY KEY(handle,purpose))""")
+            oauth.schema(db)
             yield db
     finally:
         db.close()
@@ -159,7 +160,8 @@ def email_status(request: Request, response: Response):
     with database() as db:
         handle = owner(request, db)["handle"]
         row = db.execute("SELECT address, pending FROM emails WHERE handle=?", (handle,)).fetchone()
-        return {"enabled": mail_enabled(), "address": row["address"] if row else None,
+        linked = [item[0] for item in db.execute("SELECT provider FROM identities WHERE handle=?", (handle,))]
+        return {"linked": linked, "providers": oauth.enabled(), "enabled": mail_enabled(), "address": row["address"] if row else None,
                 "pending": row["pending"] if row else None}
 
 
@@ -342,7 +344,7 @@ def portfolio_page(handle: str):
 
 @router.get("/api/accounts/status")
 def status():
-    return {"enabled": True, "email_enabled": mail_enabled()}
+    return {"enabled": True, "email_enabled": mail_enabled(), "providers": oauth.enabled()}
 
 
 @router.post("/api/accounts/{action}")
@@ -440,7 +442,7 @@ def change_account(operation: str, body: AccountEdit, request: Request):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         owner(request, db)
-        tables = ["privacy", "recovery", "emails", "mail_links"]
+        tables = ["privacy", "recovery", "emails", "mail_links", "identities"]
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='studio_notes'").fetchone():
             tables.append("studio_notes")
         if operation == "delete" and body.confirmation == handle:
@@ -665,5 +667,6 @@ def format_evidence(answer: str, bio: str) -> str:
 
 
 
+oauth.install(router, database, normalize_email, password_hash, throttle)
 studio.install(router, database, owner)
 router.include_router(public_router)

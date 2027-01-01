@@ -383,6 +383,28 @@ async function loadNotes() {
         });
     };
 }
+const providerNames = {google:"Google", github:"GitHub"};
+const authError = new URLSearchParams(location.search).get("auth");
+function authMessage() {
+    if (!authError) return;
+    history.replaceState(null,"","/studio?mode=login");
+    byId("notice").textContent = ({
+        cancelled:"Sign-in was canceled or expired. Try again.",
+        pending:"Sign in with your previous username and verify your email under Settings → Security first.",
+        proof:"Verify your email through email signup or sign in by email first. Then connect Google under Settings → Security.",
+        mismatch:"Choose a provider account with the same verified email as this Studio account.",
+        conflict:"A different account from this provider is already connected. Sign in by email.",
+        unverified:"Verify the primary email on your provider account first."
+    })[authError] || "Provider sign-in failed. Try again or use email.";
+}
+api("accounts/status").then(({providers = []}) => {
+    const box = byId("providers");
+    for (const name of providers) {
+        const link = box.querySelector('a[href="/api/auth/' + name + '/start"]');
+        if (link) link.hidden = false;
+    }
+    box.hidden = !providers.length;
+}).catch(() => {});
 const mode = new URLSearchParams(location.search).get("mode");
 const mailToken = location.hash.slice(1);
 const redeeming = ["verify","reset","register"].includes(mode) && !!mailToken;
@@ -471,6 +493,29 @@ if (preferences) {
 
 async function loadEmail() {
     const info = await api("email");
+    const linked = info.linked || [];
+    const providers = info.providers || [];
+    byId("connected").hidden = !info.address || !(linked.length || providers.length);
+    byId("connected-list").textContent = ["Email", ...linked.map(name => providerNames[name])].join(" · ");
+    const options = byId("connect-options");
+    options.replaceChildren();
+    for (const name of providers.filter(name => !linked.includes(name))) {
+        const link = document.createElement("a");
+        link.href = "/api/auth/" + name + "/start?connect=true";
+        link.textContent = "Connect " + providerNames[name];
+        options.append(link);
+    }
+    const setup = byId("set-password");
+    setup.hidden = !linked.length;
+    setup.onclick = async () => {
+        setup.disabled = true;
+        try {
+            await api("email/forgot","POST",{email:info.address});
+            byId("settings-message").textContent = "Check your email for a password setup link.";
+        } catch (error) {
+            byId("settings-message").textContent = error.message;
+        } finally { setup.disabled = false; }
+    };
     byId("mail-status").textContent = info.address || "No verified email";
     byId("mail").elements.email.value = info.pending || info.address || "";
     byId("send-email").textContent = info.enabled ? "Send verification" : "Save email";
@@ -522,4 +567,5 @@ if (redeeming) show("account");
 else api("me").then(data => {
     edit(data);
     if (mode === "account") openSettings();
-}).catch(() => show("account"));
+    authMessage();
+}).catch(() => { show("account"); authMessage(); });
