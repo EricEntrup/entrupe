@@ -207,7 +207,10 @@ function saveProfile(published) {
 }
 byId("profile").onsubmit = event => { event.preventDefault(); saveProfile(true); };
 byId("draft").onclick = () => saveProfile(false);
-byId("preview-profile").onclick = () => display(fields());
+byId("preview-profile").onclick = event => run(event.currentTarget, async () => {
+    const plan = await api("billing");
+    display({...fields(), brand: plan.pro ? plan.brand : ""});
+});
 byId("back").onclick = () => show("editor");
 
 

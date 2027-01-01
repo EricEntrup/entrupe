@@ -590,7 +590,8 @@ def answer(handle: str, body: Question, request: Request):
         charge_question(handle)
     agent = portfolio_agent(candidate)
     session = request.session.setdefault("thread_id", uuid4().hex)
-    with usage.track(handle,"public",session):
+    conversation = request.session.get("conversation_ids", {}).get(handle, session)
+    with usage.track(handle, "public", conversation):
         result = agent.ask(body.message, f"{handle}:{session}")
     if isinstance(result, dict):
         return result
@@ -606,6 +607,12 @@ def reset_profile(handle: str, request: Request):
     candidate = published(handle)
     if session := request.session.get("thread_id"):
         portfolio_agent(candidate).reset(f"{handle}:{session}")
+        # A new conversation counts separately without resetting other portfolios.
+        ids = request.session.setdefault("conversation_ids", {})
+        ids.pop(handle, None)
+        if len(ids) >= 10:
+            ids.pop(next(iter(ids)))
+        ids[handle] = uuid4().hex
     return {"status": "ok"}
 
 

@@ -281,3 +281,20 @@ def test_pasted_roles_and_source_only_profile():
     jobs = [{"bullets": ["Built Python APIs.", "Led the migration."]}, {"bullets": ["Maintained SQL."]}]
     assert evidence_profile(jobs) == "Built Python APIs."
     assert all(job["bullets"] for job in jobs)
+
+
+def test_pro_public_analytics_and_brand(client, monkeypatch):
+    from types import SimpleNamespace
+    client.app.include_router(profiles.public_router)
+    with profiles.database() as db:
+        db.execute("UPDATE portfolios SET published=1 WHERE handle='demo'")
+        monkeypatch.setenv("COMPLIMENTARY_PRO_MEMBER_ID", usage.member(db, "demo")["id"])
+    assert client.put("/api/billing/brand", json={"label": "Test footer"}).is_success
+    assert profiles.published("demo")["brand"] == "Test footer"
+    fake = SimpleNamespace(expire_idle=lambda: None, ask=lambda *_: {"response": "OK"}, reset=lambda *_: None)
+    monkeypatch.setattr(profiles, "portfolio_agent", lambda _: fake)
+    for i in range(3):
+        if i == 2:
+            assert client.post("/api/p/demo/reset").is_success
+        assert client.post("/api/p/demo/chat", json={"message": "Example"}).is_success
+    assert client.get("/api/billing").json()["analytics"] == {"threads": 2, "questions": 3}
